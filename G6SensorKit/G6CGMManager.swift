@@ -469,11 +469,7 @@ public final class G6CGMManager: CGMManager {
     }
 
     /// Switches to a different transmitter without tearing down the CGM.
-    ///
-    /// Everything scoped to the old transmitter is cleared — its clock,
-    /// reported lifetime, firmware, peripheral handle, session and queued
-    /// commands — while the settings that belong to the user, such as remote
-    /// sync and the Anubis session length, are kept.
+    /// Clears everything tied to the old transmitter; user settings are kept.
     public func replaceTransmitter(id: String) {
         let previousID = state.transmitterID
         log.default("Replacing transmitter %{public}@ with %{public}@", previousID, id)
@@ -541,6 +537,7 @@ public final class G6CGMManager: CGMManager {
             state.pendingCommands = []
             state.undeliveredCommand = nil
             state.lastSessionStartFailure = nil
+            state.battery = nil
         }
 
         applyTransmitterSlot()
@@ -688,9 +685,9 @@ public final class G6CGMManager: CGMManager {
                 }
             }
 
-            let batteryReadRecently = state.lastBatteryReadDate
-                .map { Date().timeIntervalSince($0) < Self.batteryReadInterval } ?? false
-            if !batteryReadRecently {
+            if let last = state.battery?.date, Date().timeIntervalSince(last) < Self.batteryReadInterval {
+                // Battery was read recently.
+            } else {
                 session.shouldReadBattery = true
             }
         }
@@ -844,12 +841,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
         log.default("Battery: A %d, B %d, resist %d", Int(message.voltageA), Int(message.voltageB), Int(message.resist))
 
         mutateState { state in
-            state.batteryVoltageA = message.voltageA
-            state.batteryVoltageB = message.voltageB
-            state.batteryResistance = message.resist
-            state.batteryRuntimeDays = message.runtime
-            state.batteryTemperature = message.temperature
-            state.lastBatteryReadDate = Date()
+            state.battery = G6BatteryStatus(message: message)
         }
 
         evaluateAlerts()

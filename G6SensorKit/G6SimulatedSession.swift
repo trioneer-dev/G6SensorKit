@@ -58,12 +58,14 @@ extension G6CGMManager {
                 state.peripheralIdentifier = UUID()
                 // A healthy battery, so the settings row renders and no
                 // low-battery alert fires.
-                state.batteryVoltageA = 295
-                state.batteryVoltageB = 282
-                state.batteryResistance = 700
-                state.batteryRuntimeDays = 12
-                state.batteryTemperature = 31
-                state.lastBatteryReadDate = now
+                state.battery = G6BatteryStatus(
+                    voltageA: 295,
+                    voltageB: 282,
+                    resistance: 700,
+                    runtimeDays: 12,
+                    temperature: 31,
+                    date: now
+                )
             }
 
             self.scheduleSimulatedReadings()

@@ -142,6 +142,40 @@ final class GS1DataMatrixParserTests: XCTestCase {
         XCTAssertNil(scan.sensorCodeCandidate)
     }
 
+    func testG7ApplicatorYieldsNoSensorCode() {
+        // A G7 applicator's (240) is its pairing code, next to a GTIN and a
+        // 12-char serial. 5937 is also a valid G6 code, so taking it would
+        // start the session with an unrelated calibration.
+        let separated = "01" + "00386270002839" + "17" + "270731" + "10" + "1523041787" + fnc1 +
+            "21" + "448421319350" + fnc1 + "2405937"
+        let stripped = separated.replacingOccurrences(of: fnc1, with: "")
+        for payload in [separated, stripped, "]d2" + separated] {
+            let scan = G6PackageScan(payload: payload)
+            XCTAssertNil(scan.sensorCodeCandidate, payload)
+            XCTAssertNil(scan.transmitterIDCandidate, payload)
+        }
+    }
+
+    func testOnlyTheApplicatorShapeYieldsASensorCode() {
+        let notApplicators = [
+            "2405937", // (240) alone, no lot
+            "21ABC1232405937", // a serial that happens to end in 240NNNN
+            "10" + "731863521434687D" + fnc1 + "2405937" + fnc1 + "21448421319350", // more after the code
+            "10" + "73186352143468" + "2405937", // stripped, lot not 16 characters
+            "hello 2405937"
+        ]
+        for payload in notApplicators {
+            XCTAssertNil(G6PackageScan(payload: payload).sensorCodeCandidate, payload)
+        }
+    }
+
+    func testApplicatorCodeZeroIsRejected() {
+        // "0000" is the code-less sentinel: a scan must not start an
+        // uncalibrated session without the user choosing to.
+        XCTAssertNil(G6PackageScan(payload: "10731863521434687D2400000").sensorCodeCandidate)
+        XCTAssertNil(G6PackageScan(payload: "10731863521434687D" + fnc1 + "2400000").sensorCodeCandidate)
+    }
+
     func testTransmitterBoxSerialWithTrailingPackagingData() {
         // Transmitter box: (21) is the 6-char ID glued to "-<batch/date>".
         let payload = "0100386270003072" + "241STT-GS-003" + fnc1 +

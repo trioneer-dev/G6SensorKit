@@ -168,23 +168,32 @@ public struct G6PackageScan: Equatable {
         return nil
     }
 
-    /// The AI (240) field as a sensor code. On G6 the applicator's Data
-    /// Matrix carries the 4-digit session code there (the field G7 uses
-    /// for its pairing code). It is the last element on applicator labels,
-    /// so an FNC1-stripped payload is recovered by reading the tail.
-    /// Applicator labels carry no GTIN, so unlike the transmitter ID this
-    /// is not gated on `isDexcomPackage`. Validity against the known-code
-    /// table is left to the entry view, matching a typed code.
+    /// The AI (240) field of a G6 applicator label as a sensor code.
+    ///
+    /// The label carries a lot and the code and nothing else: (10) lot,
+    /// then (240) and 4 digits. The whole payload must have that shape. A
+    /// G7 applicator also puts a 4-digit value in (240), its pairing code,
+    /// but alongside a GTIN and a 12-char (21) serial, so it does not match;
+    /// neither does anything else that merely ends in "240NNNN". Scanners
+    /// that strip FNC1 glue the lot to the code, so that form needs the
+    /// lot's fixed 16 characters to find where it ends.
+    ///
+    /// "0000" is rejected: it would start a session without a code.
+    /// Validity against the known-code table is left to the entry view,
+    /// matching a typed code.
     public var sensorCodeCandidate: String? {
-        if let pin = value(forAI: "240"), pin.count == 4, pin.allSatisfy(\.isNumber) {
-            return pin
+        let code: Substring
+        if let match = normalizedPayload.wholeMatch(of: #/10[0-9A-Z]{1,20}\x{1D}240([0-9]{4})/#) {
+            code = match.1
+        } else if let match = normalizedPayload.wholeMatch(of: #/10[0-9A-Z]{16}240([0-9]{4})/#) {
+            code = match.1
+        } else {
+            return nil
         }
-        let tail = normalizedPayload.suffix(7)
-        guard tail.count == 7,
-              tail.hasPrefix("240"),
-              tail.dropFirst(3).allSatisfy(\.isNumber)
-        else { return nil }
-        return String(tail.dropFirst(3))
+        guard code != SensorCode.none.code else {
+            return nil
+        }
+        return String(code)
     }
 
     /// The leading 6 characters when they are alphanumeric and the string

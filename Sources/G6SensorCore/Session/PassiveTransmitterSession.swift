@@ -8,21 +8,16 @@
 //  Copyright © 2026 Nightscout Foundation. MIT License.
 //
 //  Adaptations:
-//  - All three subscriptions happen once, at connect, and are never toggled.
-//    CGMBLEKit subscribes to control only after observing an authenticated
-//    session (commit dec4ff0) because toggling subscriptions mid-exchange
-//    confused CoreBluetooth; subscribing everything up front sidesteps that
-//    entirely. If field testing shows missed traffic, gate the control
-//    subscription on `PassiveEvent.observedAuthentication` — the handler
-//    already parses it.
+//  - As in CGMBLEKit (dec4ff0), control is subscribed only after an observed
+//    authenticated, bonded exchange: its CCCD needs an encrypted link.
 //  - There is no write API in scope here at all: no auth, no bonding, no
 //    commands, no active reads, no disconnect request. The link drops when
 //    the driving client is done, and TransmitterConnection's reconnect loop
 //    picks the transmitter up again on its next cycle.
 //
 //  A passive session never writes a request to the transmitter. It connects,
-//  subscribes to the authentication, control and backfill characteristics
-//  once, and decodes the notification traffic another client on the same
+//  subscribes to authentication and backfill, then to control once the other
+//  client has authenticated, and decodes the notification traffic another client on the same
 //  phone (the Dexcom app, or the transmitter's bonded session) generates.
 //  iOS shares the system-level connection between apps, so the Dexcom app's
 //  five-minute polling drives the exchange and this session observes it.
@@ -56,6 +51,14 @@ public final class PassiveTransmitterSession: TransmitterSessioning {
     private let connection: TransmitterConnection
 
     private let delegateQueue = DispatchQueue(label: "org.nightscout.G6SensorKit.passiveSessionDelegateQueue", qos: .unspecified)
+
+    /// The live connection's control subscription, made once per connection.
+    private struct ControlSubscription {
+        weak var peripheralManager: PeripheralManager?
+        var isSubscribed = false
+    }
+
+    private let controlSubscription = Locked(ControlSubscription())
 
     /// - Parameter activationDate: the persisted transmitter start date. It
     ///   seeds the decoder, but readings still wait for an observed time
@@ -155,13 +158,13 @@ extension PassiveTransmitterSession: TransmitterConnectionDelegate {
             self.delegate?.transmitterSessionDidConnect(self)
         }
 
+        controlSubscription.value = ControlSubscription(peripheralManager: peripheralManager)
+
         peripheralManager.perform { (peripheral) in
             do {
-                // The whole setup: subscribe and get out of the way. No
-                // writes, and crucially no disconnect — the link belongs to
-                // the client driving the exchange.
+                // Subscribe and get out of the way: no writes, no disconnect.
+                // Control waits for an observed authentication.
                 try peripheral.listenToCharacteristic(.authentication)
-                try peripheral.listenToCharacteristic(.control)
                 try peripheral.listenToCharacteristic(.backfill)
                 self.log.default("Listening for another client's session traffic")
             } catch let error {
@@ -208,6 +211,34 @@ extension PassiveTransmitterSession: TransmitterConnectionDelegate {
         var events: [PassiveEvent] = []
         handler.mutate { events = $0.handleAuthentication(response) }
         forward(events)
+
+        let authenticated = events.contains { event in
+            if case .observedAuthentication(true, true) = event { return true }
+            return false
+        }
+        if authenticated {
+            subscribeToControl()
+        }
+    }
+
+    /// The control CCCD needs the encrypted link the other client's bonded
+    /// login sets up; subscribing earlier can start pairing or fail.
+    private func subscribeToControl() {
+        var manager: PeripheralManager?
+        controlSubscription.mutate { subscription in
+            guard !subscription.isSubscribed else { return }
+            subscription.isSubscribed = true
+            manager = subscription.peripheralManager
+        }
+        manager?.perform { (peripheral) in
+            do {
+                try peripheral.listenToCharacteristic(.control)
+                self.log.default("Subscribed to control after observed authentication")
+            } catch let error {
+                self.log.error("Control subscription failed: %{public}@", String(describing: error))
+                self.controlSubscription.mutate { $0.isSubscribed = false }
+            }
+        }
     }
 
     func transmitterConnection(_ connection: TransmitterConnection, didReceiveControlResponse response: Data) {

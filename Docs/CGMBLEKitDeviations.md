@@ -164,14 +164,10 @@ the session.
 `PassiveTransmitterSession` + `PassiveMessageHandler` reimplement CGMBLEKit's
 passive path without its accumulated workarounds:
 
-- **Subscribing is done once, at connect, for all three characteristics**
-  (authentication, control, backfill), and subscriptions are never toggled
-  for the life of the connection. CGMBLEKit subscribes to control only after
-  observing an authenticated session (commit `dec4ff0`), because toggling
-  subscriptions mid-exchange confused CoreBluetooth — a workaround this
-  design sidesteps rather than replicates. If field testing shows missed
-  traffic, the fallback is to gate the control subscription on the observed
-  `AuthChallengeRxMessage`, which the handler already parses.
+- **Control is subscribed only after an observed authenticated, bonded
+  exchange**, as in CGMBLEKit (`dec4ff0`): its CCCD needs an encrypted link,
+  so subscribing earlier can start pairing or fail. Authentication and
+  backfill are subscribed at connect.
 - **No writes exist in scope at all** — no auth, bond, commands, active reads
   or disconnect request. CGMBLEKit's passive path shares a class with the
   active path, so writes were reachable from it.

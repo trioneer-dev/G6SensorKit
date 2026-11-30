@@ -19,10 +19,8 @@ import os.log
 
 /// What an observed frame turned into. Forwarded to the session delegate.
 enum PassiveEvent {
-    /// Another client completed the auth exchange. Informational: control
-    /// subscription is not gated on this (CGMBLEKit's `dec4ff0` gating was a
-    /// workaround for toggling subscriptions mid-exchange, which this design
-    /// avoids by subscribing everything once at connect).
+    /// Another client completed the auth exchange; an authenticated, bonded
+    /// one is when the session subscribes to control.
     case observedAuthentication(isAuthenticated: Bool, isBonded: Bool)
 
     /// A time frame was observed; carries the derived activation date.

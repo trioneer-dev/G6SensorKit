@@ -296,7 +296,8 @@ public final class G6CGMManager: CGMManager {
 
     // MARK: - Session management
 
-    private func startSession() {
+    /// - Parameter previous: a stopped session whose radio the new one takes over.
+    private func startSession(reusingConnectionOf previous: (any TransmitterSessioning)? = nil) {
         #if targetEnvironment(simulator)
         // CoreBluetooth cannot reach a transmitter in the simulator, so run
         // the stand-in instead of waiting on a connection that cannot happen.
@@ -309,10 +310,15 @@ public final class G6CGMManager: CGMManager {
             session = PassiveTransmitterSession(
                 id: state.transmitterID,
                 peripheralIdentifier: state.peripheralIdentifier,
-                activationDate: state.transmitterStartDate
+                activationDate: state.transmitterStartDate,
+                reusingConnectionOf: previous
             )
         } else {
-            let active = TransmitterSession(id: state.transmitterID, peripheralIdentifier: state.peripheralIdentifier)
+            let active = TransmitterSession(
+                id: state.transmitterID,
+                peripheralIdentifier: state.peripheralIdentifier,
+                reusingConnectionOf: previous
+            )
             active.commandSource = self
             active.slot = state.effectiveTransmitterSlot
             session = active
@@ -464,9 +470,10 @@ public final class G6CGMManager: CGMManager {
 
         // Detached before stopping, so an in-flight cycle can neither dequeue
         // nor report an error into the new mode.
-        session?.delegate = nil
-        (session as? TransmitterSession)?.commandSource = nil
-        session?.stop()
+        let previous = session
+        previous?.delegate = nil
+        (previous as? TransmitterSession)?.commandSource = nil
+        previous?.stop()
         session = nil
 
         mutateState { state in
@@ -475,7 +482,7 @@ public final class G6CGMManager: CGMManager {
             state.undeliveredCommands = []
         }
 
-        startSession()
+        startSession(reusingConnectionOf: previous)
     }
 
     /// Switches to a different transmitter without tearing down the CGM.

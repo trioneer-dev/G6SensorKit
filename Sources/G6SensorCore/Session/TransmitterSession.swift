@@ -29,6 +29,18 @@ import os.log
 /// The surface shared by the active (`TransmitterSession`) and passive
 /// (`PassiveTransmitterSession`) sessions, so the integration layer can hold
 /// either without knowing which one is driving the radio.
+/// The connection a session owns, for handing over to its replacement.
+func ownedConnection(of session: (any TransmitterSessioning)?) -> TransmitterConnection? {
+    switch session {
+    case let active as TransmitterSession:
+        return active.connection
+    case let passive as PassiveTransmitterSession:
+        return passive.connection
+    default:
+        return nil
+    }
+}
+
 public protocol TransmitterSessioning: AnyObject {
     /// The ID of the transmitter the session connects to.
     var ID: String { get }
@@ -180,13 +192,15 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
 
     private let log = OSLog(category: "TransmitterSession")
 
-    private let connection: TransmitterConnection
+    let connection: TransmitterConnection
 
     private let delegateQueue = DispatchQueue(label: "org.nightscout.G6SensorKit.sessionDelegateQueue", qos: .unspecified)
 
-    public init(id: String, peripheralIdentifier: UUID? = nil) {
+    /// - Parameter previous: a stopped session whose connection, and central
+    ///   manager, this one takes over; two would share a restore identifier.
+    public init(id: String, peripheralIdentifier: UUID? = nil, reusingConnectionOf previous: (any TransmitterSessioning)? = nil) {
         self.id = TransmitterID(id: id)
-        self.connection = TransmitterConnection(peripheralIdentifier: peripheralIdentifier)
+        self.connection = ownedConnection(of: previous) ?? TransmitterConnection(peripheralIdentifier: peripheralIdentifier)
 
         connection.delegate = self
     }

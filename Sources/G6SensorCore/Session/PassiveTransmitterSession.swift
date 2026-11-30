@@ -48,7 +48,7 @@ public final class PassiveTransmitterSession: TransmitterSessioning {
 
     private let log = OSLog(category: "PassiveTransmitterSession")
 
-    private let connection: TransmitterConnection
+    let connection: TransmitterConnection
 
     private let delegateQueue = DispatchQueue(label: "org.nightscout.G6SensorKit.passiveSessionDelegateQueue", qos: .unspecified)
 
@@ -63,10 +63,11 @@ public final class PassiveTransmitterSession: TransmitterSessioning {
     /// - Parameter activationDate: the persisted transmitter start date. It
     ///   seeds the decoder, but readings still wait for an observed time
     ///   frame (see `PassiveMessageHandler.activationDate`).
-    public init(id: String, peripheralIdentifier: UUID? = nil, activationDate: Date? = nil) {
+    /// - Parameter previous: a stopped session whose connection this one takes over.
+    public init(id: String, peripheralIdentifier: UUID? = nil, activationDate: Date? = nil, reusingConnectionOf previous: (any TransmitterSessioning)? = nil) {
         self.id = TransmitterID(id: id)
         self.handler = Locked(PassiveMessageHandler(transmitterID: id, activationDate: activationDate))
-        self.connection = TransmitterConnection(peripheralIdentifier: peripheralIdentifier)
+        self.connection = ownedConnection(of: previous) ?? TransmitterConnection(peripheralIdentifier: peripheralIdentifier)
 
         connection.delegate = self
     }

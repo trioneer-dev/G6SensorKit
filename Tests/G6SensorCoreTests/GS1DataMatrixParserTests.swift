@@ -89,9 +89,28 @@ final class GS1DataMatrixParserTests: XCTestCase {
         XCTAssertNil(scan.sensorCodeCandidate)
     }
 
-    func testLowercaseSerialIsUppercased() {
-        let scan = G6PackageScan(payload: "0100386270004070" + fnc1 + "218kab12")
-        XCTAssertEqual(scan.transmitterIDCandidate, "8KAB12")
+    func testLowercaseOrNonASCIISerialIsNotATransmitterID() {
+        // Dexcom prints IDs as uppercase ASCII; anything else is not one.
+        for serial in ["218kab12", "218KÄB12", "218KAB１2"] {
+            let scan = G6PackageScan(payload: "0100386270004070" + fnc1 + serial)
+            XCTAssertNil(scan.transmitterIDCandidate, serial)
+        }
+    }
+
+    func testNonDexcomSerialIsNotATransmitterID() {
+        let payloads = [
+            // Another manufacturer's package with a 6-char serial.
+            "01" + "06991234567890" + fnc1 + "21ABC123",
+            "01" + "06991234567890" + "17" + "270101" + "10" + "LOT1" + fnc1 + "21ABC123-0001",
+            // A (21) followed by data that is not GS1.
+            "21ABC123" + fnc1 + "99JUNK",
+            "21ABC123 and more text",
+            // Trailing data after something other than "-".
+            "21ABC123/0001"
+        ]
+        for payload in payloads {
+            XCTAssertNil(G6PackageScan(payload: payload).transmitterIDCandidate, payload)
+        }
     }
 
     func testNonDexcomGTINIsFlagged() {

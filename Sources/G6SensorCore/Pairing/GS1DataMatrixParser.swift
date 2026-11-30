@@ -54,6 +54,12 @@ public enum GS1DataMatrixParser {
     /// scanners prepend. Stops at the first unrecognized AI and keeps
     /// everything parsed up to that point.
     public static func parse(_ payload: String) -> [GS1Element] {
+        return parseReportingRest(payload).elements
+    }
+
+    /// Like `parse`, also returning what was left unparsed: empty when the
+    /// whole payload is GS1 elements.
+    static func parseReportingRest(_ payload: String) -> (elements: [GS1Element], rest: Substring) {
         var remaining = Substring(normalize(payload))
         var elements: [GS1Element] = []
 
@@ -67,25 +73,25 @@ public enum GS1DataMatrixParser {
             guard let (ai, info) = readAI(remaining) else {
                 break
             }
-            remaining = remaining.dropFirst(ai.count)
+            let afterAI = remaining.dropFirst(ai.count)
 
             let value: Substring
             if let fixed = info.fixedLength {
-                guard remaining.count >= fixed else { break }
-                value = remaining.prefix(fixed)
-                remaining = remaining.dropFirst(fixed)
+                guard afterAI.count >= fixed else { break }
+                value = afterAI.prefix(fixed)
+                remaining = afterAI.dropFirst(fixed)
             } else {
-                let end = remaining.firstIndex(of: fnc1) ?? remaining.endIndex
-                value = remaining[..<end]
-                remaining = remaining[end...]
+                let end = afterAI.firstIndex(of: fnc1) ?? afterAI.endIndex
+                value = afterAI[..<end]
                 if value.count > info.maxLength {
                     break
                 }
+                remaining = afterAI[end...]
             }
             elements.append(GS1Element(ai: ai, value: String(value)))
         }
 
-        return elements
+        return (elements, remaining)
     }
 
     /// Strips the AIM symbology identifier and any leading FNC1.
@@ -124,9 +130,14 @@ public struct G6PackageScan: Equatable {
     /// strict element parse cannot segment.
     private let normalizedPayload: String
 
+    /// Whether the whole payload parsed as GS1 elements.
+    private let isFullyParsed: Bool
+
     public init(payload: String) {
         normalizedPayload = GS1DataMatrixParser.normalize(payload)
-        elements = GS1DataMatrixParser.parse(payload)
+        let parsed = GS1DataMatrixParser.parseReportingRest(payload)
+        elements = parsed.elements
+        isFullyParsed = parsed.rest.isEmpty
     }
 
     public func value(forAI ai: String) -> String? {
@@ -146,15 +157,22 @@ public struct G6PackageScan: Equatable {
     }
 
     /// The AI (21) serial as a transmitter ID. Three shapes occur: the
-    /// serial is the ID exactly; the ID is followed by a non-alphanumeric
-    /// delimiter and trailing packaging data (seen on G6 transmitter boxes:
-    /// "<ID>-<batch>"); or the payload lost its FNC1 separators, in which
-    /// case the raw payload is scanned for the pattern. A 12-char
-    /// alphanumeric G7 serial never matches: the character after the
-    /// would-be ID is alphanumeric too. G5 rejection ("4…" prefix) is left
-    /// to the entry view, matching how a typed ID is handled.
+    /// serial is the ID exactly; the ID is followed by "-" and trailing
+    /// packaging data (seen on G6 transmitter boxes: "<ID>-<batch>"); or the
+    /// payload lost its FNC1 separators, in which case the raw payload of a
+    /// Dexcom package is scanned for the pattern. A 12-char G7 serial never
+    /// matches: the character after the would-be ID is alphanumeric too.
+    ///
+    /// Another manufacturer's GTIN rules the payload out. Without a GTIN —
+    /// the transmitter box's own codes carry none — the payload must be
+    /// GS1 elements throughout, so a "21" inside other data is not taken.
+    /// G5 rejection ("4…" prefix) is left to the entry view, matching how
+    /// a typed ID is handled.
     public var transmitterIDCandidate: String? {
-        if let serial = serial, let id = Self.transmitterIDPrefix(of: serial) {
+        if gtin != nil, !isDexcomPackage {
+            return nil
+        }
+        if isDexcomPackage || isFullyParsed, let serial = serial, let id = Self.transmitterIDPrefix(of: serial) {
             return id
         }
         guard isDexcomPackage else { return nil }
@@ -196,21 +214,17 @@ public struct G6PackageScan: Equatable {
         return String(code)
     }
 
-    /// The leading 6 characters when they are alphanumeric and the string
-    /// either ends there or continues with a non-alphanumeric delimiter.
-    /// FNC1 does not count as a delimiter: a 6-char run followed by FNC1 is
-    /// a complete (21) field the strict parse handles, and in the fallback
+    /// The leading 6 characters when they are uppercase ASCII [A-Z0-9], as
+    /// Dexcom prints IDs, and the string either ends there or continues
+    /// with "-". FNC1 does not count: a 6-char run followed by FNC1 is a
+    /// complete (21) field the strict parse handles, and in the fallback
     /// scan it is the middle of a longer serial (a G7's 12-char serial
     /// contains "21" six digits in), never a truncated transmitter ID.
     private static func transmitterIDPrefix(of serial: String) -> String? {
         guard serial.count >= 6 else { return nil }
         let prefix = serial.prefix(6)
-        guard prefix.allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
-        if serial.count == 6 {
-            return prefix.uppercased()
-        }
-        let next = serial.dropFirst(6).first!
-        guard !next.isLetter, !next.isNumber, next != GS1DataMatrixParser.fnc1 else { return nil }
-        return prefix.uppercased()
+        guard prefix.allSatisfy({ ("A" ... "Z").contains($0) || ("0" ... "9").contains($0) }) else { return nil }
+        guard serial.count == 6 || serial.dropFirst(6).first == "-" else { return nil }
+        return String(prefix)
     }
 }

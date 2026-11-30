@@ -594,7 +594,7 @@ struct G6SensorCodeEntryView: View {
                     .padding(.horizontal, 32)
                     .onChange(of: sensorCode) {
                         validationMessage = nil
-                        autoSubmitIfComplete()
+                        validateIfComplete()
                     }
 
                     VStack(spacing: 6) {
@@ -683,10 +683,9 @@ struct G6SensorCodeEntryView: View {
         }
     }
 
-    /// A complete code submits itself when it is a known factory code,
-    /// typed or scanned. Unknown codes show the validation message instead
-    /// of advancing.
-    private func autoSubmitIfComplete() {
+    /// A complete code is checked but never submitted on its own: valid codes
+    /// can be one digit apart, so the user confirms with Use This Code.
+    private func validateIfComplete() {
         guard sensorCode.count == 4 else {
             return
         }
@@ -695,11 +694,6 @@ struct G6SensorCodeEntryView: View {
             return
         }
         codeFieldFocused = false
-        let submitted = sensorCode
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            guard sensorCode == submitted else { return }
-            didSubmit(submitted)
-        }
     }
 
     // MARK: - Package scanning
@@ -748,7 +742,7 @@ struct G6SensorCodeEntryView: View {
             return
         }
 
-        // Assigning the field fires the auto-submit path, same as typing.
+        // Fills the boxes for the user to check, same as typing.
         sensorCode = candidate
     }
 

@@ -84,6 +84,10 @@ public final class G6CGMManager: CGMManager {
     /// transmitter's state settles the question.
     private var unverifiedSessionStart: SessionStartResponse?
 
+    /// The session a user stop just ended. The cycle that sent the stop read
+    /// the time before it, so its reading still shows that session.
+    private let lockedJustStoppedSession: Locked<(start: Date, stoppedAt: Date)?> = Locked(nil)
+
     /// Alerts currently raised, so an ongoing condition is not re-issued on
     /// every connection. In memory only: on relaunch the first evaluation
     /// re-raises whatever still applies. Locked: evaluations run on the
@@ -866,6 +870,19 @@ extension G6CGMManager: TransmitterSessionDelegate {
     /// Tracks transmitter/sensor start dates and emits lifecycle events when
     /// they change. A start date differing by more than 15 seconds means a
     /// different session (fact borrowed from xDrip's reconciliation window).
+    /// The reading's session start, minus the one a user stop just ended:
+    /// restoring it would send the host start and then a second end.
+    private func sessionStart(of glucose: Glucose, tolerance: TimeInterval) -> Date? {
+        guard let start = glucose.sessionStartDate, let stopped = lockedJustStoppedSession.value else {
+            return glucose.sessionStartDate
+        }
+        guard Date().timeIntervalSince(stopped.stoppedAt) < .minutes(2) else {
+            lockedJustStoppedSession.mutate { $0 = nil }
+            return start
+        }
+        return abs(start.timeIntervalSince(stopped.start)) <= tolerance ? nil : start
+    }
+
     private func reconcileSession(with glucose: Glucose) {
         let tolerance: TimeInterval = 15
 
@@ -873,6 +890,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
 
         let previousTransmitterStart = state.transmitterStartDate
         let previousSensorStart = state.sensorStartDate
+        let sessionStartDate = sessionStart(of: glucose, tolerance: tolerance)
 
         if previousTransmitterStart == nil ||
             abs(previousTransmitterStart!.timeIntervalSince(glucose.activationDate)) > tolerance {
@@ -884,7 +902,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
             ))
         }
 
-        if let sessionStart = glucose.sessionStartDate {
+        if let sessionStart = sessionStartDate {
             if previousSensorStart == nil ||
                 abs(previousSensorStart!.timeIntervalSince(sessionStart)) > tolerance {
                 events.append(PersistedCgmEvent(
@@ -907,7 +925,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
 
         mutateState { state in
             state.transmitterStartDate = glucose.activationDate
-            state.sensorStartDate = glucose.sessionStartDate
+            state.sensorStartDate = sessionStartDate
             state.algorithmStateRawValue = glucose.calibrationStateRawValue
 
             // The transmitter's state is the verdict on a start attempt.
@@ -917,7 +935,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
             } else if let code = self.unverifiedSessionStart, !code.isAccepted {
                 state.lastSessionStartFailure = self.describeStartRefusal(code)
             }
-            if glucose.sessionStartDate == nil {
+            if sessionStartDate == nil {
                 state.sensorCode = nil
             }
         }
@@ -1128,7 +1146,8 @@ extension G6CGMManager: TransmitterCommandSource {
                 state.lastSessionStartFailure = nil
             }
         case .stopSensor:
-            if state.sensorStartDate != nil {
+            if let start = state.sensorStartDate {
+                lockedJustStoppedSession.mutate { $0 = (start, Date()) }
                 let sensorEnded = PersistedCgmEvent(
                     date: Date(),
                     type: .sensorEnd,

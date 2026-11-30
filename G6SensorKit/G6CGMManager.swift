@@ -215,6 +215,7 @@ public final class G6CGMManager: CGMManager {
         let oldValue = lockedState.value
         let newValue = lockedState.mutate { state in
             changes(&state)
+            state.clearResolvedUndeliveredCommand()
         }
 
         if newValue != oldValue {

@@ -466,6 +466,27 @@ public struct G6CGMManagerState: RawRepresentable {
         }
     }
 
+    /// Forgets a failed stop once the session has ended and a failed start
+    /// once one is running. Only hiding it was not enough: a stop recorded
+    /// as failed came back as "not stopped" on the user's next sensor.
+    mutating func clearResolvedUndeliveredCommand() {
+        guard let undelivered = undeliveredCommand else {
+            return
+        }
+        switch undelivered.entry.command {
+        case .stopSensor:
+            if sensorStartDate == nil {
+                undeliveredCommand = nil
+            }
+        case .startSensor:
+            if hasActiveSession {
+                undeliveredCommand = nil
+            }
+        case .calibrateSensor, .resetTransmitter:
+            break
+        }
+    }
+
     /// A session stop the user asked for that the transmitter has not
     /// received yet. Until it does, the session keeps running — and with a
     /// failing link that can be a long time.

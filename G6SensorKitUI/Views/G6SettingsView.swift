@@ -360,22 +360,27 @@ struct G6SettingsView: View {
             }
 
             if let stop = viewModel.pendingSessionStop {
-                if stop.isDelayed() {
-                    Label {
-                        Text(LocalizedString("The stop is still waiting for the transmitter, so the session is still running. It is sent as soon as the transmitter connects. Keep your phone close to the transmitter; if its battery is low, it may not connect.", comment: "Shown while a session stop has waited several connection cycles"))
-                            .font(.footnote)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                    }
-                } else {
-                    Label {
-                        Text(LocalizedString("Session stop queued — it is sent the next time the transmitter connects, which can take up to 5 minutes. Readings continue until then.", comment: "Shown while a session stop is waiting for the next connection"))
-                            .font(.footnote)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } icon: {
-                        ProgressView()
+                // Nothing in state changes when the stop becomes delayed,
+                // least of all with no connection, so redraw just past that
+                // moment (isDelayed is strictly after the interval).
+                TimelineView(.explicit([stop.queuedAt.addingTimeInterval(CommandQueue.delayedInterval + 1)])) { context in
+                    if stop.isDelayed(now: context.date) {
+                        Label {
+                            Text(LocalizedString("The stop is still waiting for the transmitter, so the session is still running. It is sent as soon as the transmitter connects. Keep your phone close to the transmitter; if its battery is low, it may not connect.", comment: "Shown while a session stop has waited several connection cycles"))
+                                .font(.footnote)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.orange)
+                        }
+                    } else {
+                        Label {
+                            Text(LocalizedString("Session stop queued — it is sent the next time the transmitter connects, which can take up to 5 minutes. Readings continue until then.", comment: "Shown while a session stop is waiting for the next connection"))
+                                .font(.footnote)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            ProgressView()
+                        }
                     }
                 }
             }

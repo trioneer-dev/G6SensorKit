@@ -606,38 +606,75 @@ struct G6BatteryDetailsView: View {
 
 // MARK: - Session length (Anubis only)
 
-struct G6SensorLifeSettingsView: View {
-
+/// Observes the manager so the saved length, the end-date preview and the
+/// Save check stay current while the screen is open.
+final class G6SensorLifeViewModel: ObservableObject, G6CGMManagerObserver {
     let cgmManager: G6CGMManager
 
-    @State private var days: Int
-    @State private var savedDays: Int
+    @Published private(set) var state: G6CGMManagerState
 
     init(cgmManager: G6CGMManager) {
         self.cgmManager = cgmManager
-        let initial = cgmManager.state.sensorLifeDays
-        _days = State(initialValue: initial)
-        _savedDays = State(initialValue: initial)
+        state = cgmManager.state
+        cgmManager.addStateObserver(self)
+    }
+
+    func g6CGMManagerDidUpdateState(_ manager: G6CGMManager) {
+        DispatchQueue.main.async {
+            self.state = manager.state
+        }
+    }
+}
+
+/// The session length is this app's own: the end date is the start plus the
+/// length, so saving a new one moves the end of the sensor being worn too.
+/// That is how a sensor still going strong gets extended, so it applies at
+/// once; the screen says so, and asks first when the end would already be
+/// past.
+struct G6SensorLifeSettingsView: View {
+
+    @StateObject private var viewModel: G6SensorLifeViewModel
+
+    /// The wheel's value; nil follows the saved length until the user turns it.
+    @State private var stagedDays: Int?
+    @State private var confirmingEndInPast = false
+
+    init(cgmManager: G6CGMManager) {
+        _viewModel = StateObject(wrappedValue: G6SensorLifeViewModel(cgmManager: cgmManager))
+    }
+
+    private var savedDays: Int {
+        viewModel.state.sensorLifeDays
+    }
+
+    private var days: Int {
+        stagedDays ?? savedDays
     }
 
     private var isDirty: Bool {
-        return days != savedDays
+        days != savedDays
+    }
+
+    /// When the running sensor ends with `days`; nil with no session.
+    private func endDate(for days: Int) -> Date? {
+        viewModel.state.sensorStartDate?.addingTimeInterval(.hours(24 * Double(days)))
+    }
+
+    private func daysText(_ days: Int) -> String {
+        String(format: LocalizedString("%d days", comment: "Session length value (1: day count)"), days)
     }
 
     var body: some View {
         List {
             Section {
                 HStack {
-                    Text(LocalizedString("Session length", comment: "Session length picker label"))
+                    Text(LocalizedString("Current length", comment: "Label for the saved session length"))
                     Spacer()
-                    Text(String(
-                        format: LocalizedString("%d days", comment: "Session length value (1: day count)"),
-                        savedDays
-                    ))
-                    .foregroundColor(.secondary)
+                    Text(daysText(savedDays))
+                        .foregroundColor(.secondary)
                 }
 
-                Picker(selection: $days) {
+                Picker(selection: Binding(get: { days }, set: { stagedDays = $0 })) {
                     ForEach(TransmitterManagerState.sensorLifeDaysRange, id: \.self) { value in
                         Text(String(
                             format: LocalizedString("%d days", comment: "Session length option (1: day count)"),
@@ -646,17 +683,26 @@ struct G6SensorLifeSettingsView: View {
                         .tag(value)
                     }
                 } label: {
-                    Text(LocalizedString("Session length", comment: "Session length picker label"))
+                    Text(LocalizedString("Session Length", comment: "Navigation title for sensor life settings"))
                 }
                 .pickerStyle(.wheel)
                 .labelsHidden()
             } footer: {
-                Text(LocalizedString("Modified transmitters can keep a sensor running past the standard 10 days. This setting only changes when this app treats the session as finished; it does not change the sensor's accuracy. Sensor readings can drift the longer a sensor is worn, so check against a fingerstick meter if a reading does not match how you feel.", comment: "Footer explaining extended session length and its accuracy caveat"))
+                VStack(alignment: .leading, spacing: 8) {
+                    if let end = endDate(for: days) {
+                        Text(String(
+                            format: LocalizedString("This also changes the sensor you are wearing now. With %1$@ it ends on %2$@.", comment: "Session length footer while a session runs (1: length in days, 2: end date)"),
+                            daysText(days),
+                            end.formatted(date: .abbreviated, time: .shortened)
+                        ))
+                    }
+                    Text(LocalizedString("Modified transmitters can keep a sensor running past the standard 10 days. This setting only changes when this app treats the session as finished; it does not change the sensor's accuracy. Sensor readings can drift the longer a sensor is worn, so check against a fingerstick meter if a reading does not match how you feel.", comment: "Footer explaining extended session length and its accuracy caveat"))
+                }
             }
 
             // Applied explicitly: a wheel picker fires intermediate values
             // while scrolling, and each write hits persistent state.
-            Button(action: save) {
+            Button(action: saveTapped) {
                 Text(LocalizedString("Save", comment: "Save session length button"))
             }
             .disabled(!isDirty)
@@ -664,11 +710,35 @@ struct G6SensorLifeSettingsView: View {
             .listRowInsets(EdgeInsets())
         }
         .listStyle(.insetGrouped)
+        .confirmationDialog(
+            LocalizedString("Your sensor's end has already passed", comment: "Confirmation title when a shorter session length ends the current sensor"),
+            isPresented: $confirmingEndInPast,
+            titleVisibility: .visible
+        ) {
+            Button(LocalizedString("Save Anyway", comment: "Confirm a session length that ends the current sensor"), role: .destructive, action: save)
+            Button(LocalizedString("Cancel", comment: "Cancel button"), role: .cancel) {}
+        } message: {
+            if let end = endDate(for: days) {
+                Text(String(
+                    format: LocalizedString("With %1$@, the sensor you are wearing ended on %2$@. It will show as expired and its expiry alerts go off right away.", comment: "Confirmation message when a shorter session length ends the current sensor (1: length in days, 2: end date)"),
+                    daysText(days),
+                    end.formatted(date: .abbreviated, time: .shortened)
+                ))
+            }
+        }
+    }
+
+    private func saveTapped() {
+        if let end = endDate(for: days), end <= Date() {
+            confirmingEndInPast = true
+        } else {
+            save()
+        }
     }
 
     private func save() {
-        cgmManager.setSensorLifeDays(days)
-        savedDays = days
+        viewModel.cgmManager.setSensorLifeDays(days)
+        stagedDays = nil
     }
 }
 

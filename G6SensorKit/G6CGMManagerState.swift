@@ -313,7 +313,8 @@ public struct G6CGMManagerState: RawRepresentable {
 
     // MARK: - Derived lifecycle values
 
-    /// `true` once the transmitter reports the Anubis 180-day lifetime.
+    /// `true` once the transmitter reports the 180-day Anubis lifetime, the
+    /// only known signal; anything else counts as stock.
     public var isAnubis: Bool {
         return transmitterExpiryInDays == 180
     }

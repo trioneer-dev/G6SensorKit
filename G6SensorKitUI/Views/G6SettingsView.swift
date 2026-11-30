@@ -615,6 +615,7 @@ struct G6SettingsView: View {
                         Image(systemName: "chevron.right")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
                     }
                 }
                 .buttonStyle(G6RowButtonStyle())
@@ -647,6 +648,7 @@ struct G6SettingsView: View {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
         }
         // A plain .foregroundStyle(.primary) here would override the system's

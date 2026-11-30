@@ -215,7 +215,7 @@ public final class G6CGMManager: CGMManager {
         let oldValue = lockedState.value
         let newValue = lockedState.mutate { state in
             changes(&state)
-            state.clearResolvedUndeliveredCommand()
+            state.clearResolvedUndeliveredCommands()
         }
 
         if newValue != oldValue {
@@ -358,9 +358,7 @@ public final class G6CGMManager: CGMManager {
 
             // Asking again is the user's answer to an earlier one that did
             // not get through.
-            if let undelivered = state.undeliveredCommand, undelivered.entry.command.supersededBy(command) {
-                state.undeliveredCommand = nil
-            }
+            state.undeliveredCommands.removeAll { $0.entry.command.supersededBy(command) }
 
             // Reflect the entered code straight away. Waiting until the
             // transmitter answered meant the screen said "Not used" for as
@@ -532,7 +530,7 @@ public final class G6CGMManager: CGMManager {
             state.latestReading = nil
             state.recentReadings = []
             state.pendingCommands = []
-            state.undeliveredCommand = nil
+            state.undeliveredCommands = []
             state.lastSessionStartFailure = nil
             state.battery = nil
         }
@@ -701,7 +699,10 @@ public final class G6CGMManager: CGMManager {
         }
         if alert == .commandFailed {
             mutateState { state in
-                state.undeliveredCommand?.acknowledged = true
+                // The alert named every outstanding record, so all were seen.
+                for index in state.undeliveredCommands.indices {
+                    state.undeliveredCommands[index].acknowledged = true
+                }
             }
         }
     }
@@ -1105,7 +1106,7 @@ extension G6CGMManager: TransmitterCommandSource {
         raisedAlerts.remove(.commandFailed)
 
         mutateState { state in
-            state.undeliveredCommand = UndeliveredCommand(entry: entry, reason: reason)
+            state.recordUndelivered(UndeliveredCommand(entry: entry, reason: reason))
         }
     }
 

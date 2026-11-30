@@ -131,8 +131,10 @@ enum G6Alert: String, CaseIterable {
 
     /// The body, naming the command when the alert is about one. What the
     /// user needs to do differs: a stop or start leaves the session in the
-    /// wrong state, a lost calibration needs a fresh fingerstick.
-    func body(delayed: Command?, undelivered: UndeliveredCommand?) -> String {
+    /// wrong state, a lost calibration needs a fresh fingerstick. Every
+    /// unacknowledged undelivered command is named: acknowledging the alert
+    /// covers them all, so one must not hide another.
+    func body(delayed: Command?, undelivered: [UndeliveredCommand]) -> String {
         switch self {
         case .commandDelayed:
             switch delayed {
@@ -144,25 +146,27 @@ enum G6Alert: String, CaseIterable {
                 return body
             }
         case .commandFailed:
-            guard let undelivered = undelivered else {
-                return body
-            }
-            switch undelivered.entry.command {
-            case .stopSensor:
-                return LocalizedString("Your sensor session was not stopped: the request could not be sent to your transmitter and will not be retried. Open the CGM settings and stop the session again, with your phone close to the transmitter.", comment: "Alert body when a session stop failed to send")
-            case .startSensor:
-                return LocalizedString("Your new sensor session was not started: the request could not be sent to your transmitter and will not be retried. Open the CGM settings and start the sensor again, with your phone close to the transmitter.", comment: "Alert body when a session start failed to send")
-            case .calibrateSensor:
-                return LocalizedString("Your calibration was not applied: it could not be sent to your transmitter in time and will not be retried. If you still want to calibrate, take a new fingerstick and enter it.", comment: "Alert body when a calibration failed to send or expired unsent")
-            case .resetTransmitter:
-                return body
-            }
+            let bodies = undelivered.compactMap { Self.failedBody(for: $0.entry.command) }
+            return bodies.isEmpty ? body : bodies.joined(separator: "\n\n")
         default:
             return body
         }
     }
 
-    func alert(managerIdentifier: String, delayed: Command? = nil, undelivered: UndeliveredCommand? = nil) -> Alert {
+    private static func failedBody(for command: Command) -> String? {
+        switch command {
+        case .stopSensor:
+            return LocalizedString("Your sensor session was not stopped: the request could not be sent to your transmitter and will not be retried. Open the CGM settings and stop the session again, with your phone close to the transmitter.", comment: "Alert body when a session stop failed to send")
+        case .startSensor:
+            return LocalizedString("Your new sensor session was not started: the request could not be sent to your transmitter and will not be retried. Open the CGM settings and start the sensor again, with your phone close to the transmitter.", comment: "Alert body when a session start failed to send")
+        case .calibrateSensor:
+            return LocalizedString("Your calibration was not applied: it could not be sent to your transmitter in time and will not be retried. If you still want to calibrate, take a new fingerstick and enter it.", comment: "Alert body when a calibration failed to send or expired unsent")
+        case .resetTransmitter:
+            return nil
+        }
+    }
+
+    func alert(managerIdentifier: String, delayed: Command? = nil, undelivered: [UndeliveredCommand] = []) -> Alert {
         let content = Alert.Content(
             title: title,
             body: body(delayed: delayed, undelivered: undelivered),

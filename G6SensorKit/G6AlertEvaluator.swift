@@ -109,15 +109,15 @@ extension G6CGMManager {
 
         // A flagged command that failed or expired, until the user has seen
         // the alert or the situation has resolved itself.
-        let undelivered = state.outstandingUndeliveredCommand
-        if let undelivered = undelivered, !undelivered.acknowledged {
+        let undelivered = state.outstandingUndeliveredCommands.filter { !$0.acknowledged }
+        if !undelivered.isEmpty {
             due.insert(.commandFailed)
         }
 
         reconcileAlerts(due: due, delayed: delayed?.command, undelivered: undelivered)
     }
 
-    private func reconcileAlerts(due: Set<G6Alert>, delayed: Command?, undelivered: UndeliveredCommand?) {
+    private func reconcileAlerts(due: Set<G6Alert>, delayed: Command?, undelivered: [UndeliveredCommand]) {
         let previously = raisedAlerts
 
         for alert in due.subtracting(previously) {

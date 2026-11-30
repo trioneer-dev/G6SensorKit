@@ -105,9 +105,12 @@ public struct G6CGMManagerState: RawRepresentable {
     /// calibration must not vanish if the app is relaunched meanwhile.
     public var pendingCommands: [Command.RawValue]
 
-    /// The last flagged command that failed to send or expired unsent. Never
-    /// re-sent; kept so the user is told and can act on it.
-    public var undeliveredCommand: UndeliveredCommand?
+    /// Flagged commands that failed to send or expired unsent, oldest
+    /// first, at most one per kind (stop, start, calibration). Never re-sent;
+    /// kept so the user is told and can act on each. One slot for all of
+    /// them let a failed stop overwrite a failed calibration from the same
+    /// connection, and the user never heard about the calibration.
+    public var undeliveredCommands: [UndeliveredCommand]
 
     /// Built from another controller's shared configuration, as on a watch:
     /// it reads the transmitter on its own slot and never sends commands.
@@ -168,7 +171,7 @@ public struct G6CGMManagerState: RawRepresentable {
         setupStep: G6SetupStep? = nil,
         pendingCommands: [Command.RawValue] = [],
         lastSessionStartFailure: String? = nil,
-        undeliveredCommand: UndeliveredCommand? = nil,
+        undeliveredCommands: [UndeliveredCommand] = [],
         algorithmStateRawValue: UInt8? = nil,
         battery: G6BatteryStatus? = nil
     ) {
@@ -190,7 +193,7 @@ public struct G6CGMManagerState: RawRepresentable {
         self.setupStep = setupStep
         self.pendingCommands = pendingCommands
         self.lastSessionStartFailure = lastSessionStartFailure
-        self.undeliveredCommand = undeliveredCommand
+        self.undeliveredCommands = undeliveredCommands
         self.algorithmStateRawValue = algorithmStateRawValue
         self.battery = battery
     }
@@ -243,7 +246,10 @@ public struct G6CGMManagerState: RawRepresentable {
             setupStep: (rawValue["setupStep"] as? String).flatMap(G6SetupStep.init(rawValue:)),
             pendingCommands: rawValue["pendingCommands"] as? [Command.RawValue] ?? [],
             lastSessionStartFailure: rawValue["lastSessionStartFailure"] as? String,
-            undeliveredCommand: (rawValue["undeliveredCommand"] as? [String: Any]).flatMap(UndeliveredCommand.init(rawValue:)),
+            // "undeliveredCommand" is the single record older builds kept.
+            undeliveredCommands: (rawValue["undeliveredCommands"] as? [[String: Any]])?.compactMap(UndeliveredCommand.init(rawValue:))
+                ?? (rawValue["undeliveredCommand"] as? [String: Any]).flatMap(UndeliveredCommand.init(rawValue:)).map { [$0] }
+                ?? [],
             algorithmStateRawValue: (rawValue["algorithmState"] as? Int).map { UInt8(clamping: $0) },
             battery: (rawValue["battery"] as? G6BatteryStatus.RawValue).flatMap(G6BatteryStatus.init(rawValue:))
         )
@@ -295,7 +301,9 @@ public struct G6CGMManagerState: RawRepresentable {
             raw["pendingCommands"] = pendingCommands
         }
         raw["lastSessionStartFailure"] = lastSessionStartFailure
-        raw["undeliveredCommand"] = undeliveredCommand?.rawValue
+        if !undeliveredCommands.isEmpty {
+            raw["undeliveredCommands"] = undeliveredCommands.map(\.rawValue)
+        }
         raw["algorithmState"] = algorithmStateRawValue.map { Int($0) }
 
         raw["battery"] = battery?.rawValue
@@ -448,42 +456,45 @@ public struct G6CGMManagerState: RawRepresentable {
         }
     }
 
-    /// The undelivered command, while it still describes something wrong.
-    /// A stop matters until the session ends some other way, a start until
+    /// The undelivered commands that still describe something wrong. A
+    /// stop matters until the session ends some other way, a start until
     /// one is running. A calibration has no such condition to watch, so it
     /// is shown until the user has acknowledged the alert.
-    public var outstandingUndeliveredCommand: UndeliveredCommand? {
-        guard let undelivered = undeliveredCommand else {
-            return nil
+    public var outstandingUndeliveredCommands: [UndeliveredCommand] {
+        undeliveredCommands.filter { undelivered in
+            switch undelivered.entry.command {
+            case .stopSensor:
+                return sensorStartDate != nil
+            case .startSensor:
+                return !hasActiveSession
+            case .calibrateSensor, .resetTransmitter:
+                return !undelivered.acknowledged
+            }
         }
-        switch undelivered.entry.command {
-        case .stopSensor:
-            return sensorStartDate != nil ? undelivered : nil
-        case .startSensor:
-            return hasActiveSession ? nil : undelivered
-        case .calibrateSensor, .resetTransmitter:
-            return undelivered.acknowledged ? nil : undelivered
-        }
+    }
+
+    /// Records a flagged command that will not reach the transmitter,
+    /// replacing an earlier record of the same kind.
+    mutating func recordUndelivered(_ undelivered: UndeliveredCommand) {
+        undeliveredCommands.removeAll { $0.entry.command.supersededBy(undelivered.entry.command) }
+        undeliveredCommands.append(undelivered)
     }
 
     /// Forgets a failed stop once the session has ended and a failed start
     /// once one is running. Only hiding it was not enough: a stop recorded
     /// as failed came back as "not stopped" on the user's next sensor.
-    mutating func clearResolvedUndeliveredCommand() {
-        guard let undelivered = undeliveredCommand else {
-            return
-        }
-        switch undelivered.entry.command {
-        case .stopSensor:
-            if sensorStartDate == nil {
-                undeliveredCommand = nil
+    mutating func clearResolvedUndeliveredCommands() {
+        let sessionEnded = sensorStartDate == nil
+        let sessionRunning = hasActiveSession
+        undeliveredCommands.removeAll { undelivered in
+            switch undelivered.entry.command {
+            case .stopSensor:
+                return sessionEnded
+            case .startSensor:
+                return sessionRunning
+            case .calibrateSensor, .resetTransmitter:
+                return false
             }
-        case .startSensor:
-            if hasActiveSession {
-                undeliveredCommand = nil
-            }
-        case .calibrateSensor, .resetTransmitter:
-            break
         }
     }
 
@@ -676,7 +687,7 @@ extension G6CGMManagerState: Equatable {
             && lhs.isOnboarded == rhs.isOnboarded
             && lhs.setupStep == rhs.setupStep
             && lhs.lastSessionStartFailure == rhs.lastSessionStartFailure
-            && lhs.undeliveredCommand == rhs.undeliveredCommand
+            && lhs.undeliveredCommands == rhs.undeliveredCommands
             && lhs.algorithmStateRawValue == rhs.algorithmStateRawValue
             && lhs.battery == rhs.battery
             && lhs.configuredByAnotherController == rhs.configuredByAnotherController

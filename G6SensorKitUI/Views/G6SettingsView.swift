@@ -245,14 +245,17 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         state.pendingSessionStop
     }
 
-    /// A stop or calibration that failed to send or expired unsent, while
-    /// it is still worth telling the user about. Starts are left out: a
+    /// Stops and calibrations that failed to send or expired unsent, while
+    /// they are still worth telling the user about. Starts are left out: a
     /// failed start already shows its own explanation.
-    var undeliveredCommandNotice: String? {
-        guard let undelivered = state.outstandingUndeliveredCommand else {
-            return nil
+    var undeliveredCommandNotices: [String] {
+        state.outstandingUndeliveredCommands.compactMap { undelivered in
+            Self.undeliveredNotice(for: undelivered.entry.command)
         }
-        switch undelivered.entry.command {
+    }
+
+    private static func undeliveredNotice(for command: Command) -> String? {
+        switch command {
         case .stopSensor:
             return LocalizedString("The stop could not be sent to the transmitter, so the session is still running. Stop it again with your phone close to the transmitter.", comment: "Shown when a session stop failed to send")
         case .calibrateSensor:
@@ -377,7 +380,7 @@ struct G6SettingsView: View {
                 }
             }
 
-            if let notice = viewModel.undeliveredCommandNotice {
+            ForEach(viewModel.undeliveredCommandNotices, id: \.self) { notice in
                 Label {
                     Text(notice)
                         .font(.footnote)

@@ -1047,6 +1047,28 @@ extension G6CGMManager: TransmitterCommandSource {
         return next?.command
     }
 
+    /// Drops calibrations past the stale window while they wait for a
+    /// connection, and reports a flagged one as not applied.
+    func expireStaleCommands(now: Date = Date()) {
+        var dropped: [QueuedCommand] = []
+        lockedCommandQueue.mutate { queue in
+            dropped = queue.removeStale(now: now)
+        }
+        guard !dropped.isEmpty else {
+            return
+        }
+
+        for entry in dropped {
+            log.default("Dropping stale command: %{public}@", String(describing: entry.command))
+        }
+        mutateState { state in
+            state.pendingCommands = self.lockedCommandQueue.value.rawValues
+        }
+        if let expired = dropped.last(where: \.notifyIfUndelivered) {
+            recordUndelivered(expired, reason: .expired)
+        }
+    }
+
     public func transmitterSession(_ session: any TransmitterSessioning, didFail command: Command, with error: Error) {
         log.error("Command failed: %{public}@ — %{public}@", String(describing: command), String(describing: error))
 

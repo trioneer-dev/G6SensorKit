@@ -183,4 +183,29 @@ class CommandQueueTests: XCTestCase {
         XCTAssertFalse(queue.remove(start))
         XCTAssertEqual(queue.commands, [calibration])
     }
+
+    func testRemoveStaleTakesOnlyStaleCalibrations() {
+        let stop = Command.stopSensor(at: now)
+        let stale = Command.calibrateSensor(toMgDL: 120, at: now.addingTimeInterval(-.minutes(6)))
+        let fresh = Command.calibrateSensor(toMgDL: 130, at: now.addingTimeInterval(-.minutes(1)))
+        var queue = CommandQueue([QueuedCommand(stale, queuedAt: now), QueuedCommand(stop, queuedAt: now)])
+
+        XCTAssertEqual(queue.removeStale(now: now).map(\.command), [stale])
+        XCTAssertEqual(queue.commands, [stop])
+
+        queue = CommandQueue([fresh])
+        XCTAssertTrue(queue.removeStale(now: now).isEmpty)
+        XCTAssertEqual(queue.commands, [fresh])
+    }
+
+    func testStaleCalibrationIsNeverReportedAsDelayed() {
+        // Flagged and waiting past the delay threshold, but past the stale
+        // window too: it will be dropped, not sent, so "it is sent as soon
+        // as the transmitter connects" would be wrong.
+        let queuedAt = now.addingTimeInterval(-.minutes(20))
+        let calibration = Command.calibrateSensor(toMgDL: 120, at: queuedAt)
+        let queue = CommandQueue([QueuedCommand(calibration, queuedAt: queuedAt, notifyIfUndelivered: true)])
+
+        XCTAssertNil(queue.firstDelayed(now: now))
+    }
 }

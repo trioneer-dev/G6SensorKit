@@ -63,6 +63,15 @@ public struct QueuedCommand: Equatable {
         }
         return now.timeIntervalSince(queuedAt) > CommandQueue.delayedInterval
     }
+
+    /// A calibration too old to send: the blood it was measured from no
+    /// longer matches the sensor.
+    public func isStale(now: Date = Date()) -> Bool {
+        guard case let .calibrateSensor(_, date) = command else {
+            return false
+        }
+        return now.timeIntervalSince(date) > CommandQueue.staleCalibrationInterval
+    }
 }
 
 /// A flagged command that left the queue without reaching the transmitter.
@@ -184,9 +193,7 @@ public struct CommandQueue: Equatable {
         var next: QueuedCommand?
         while let candidate = entries.first {
             entries.removeFirst()
-            if case let .calibrateSensor(_, date) = candidate.command,
-               now.timeIntervalSince(date) > Self.staleCalibrationInterval
-            {
+            if candidate.isStale(now: now) {
                 dropped.append(candidate)
                 continue
             }
@@ -196,10 +203,20 @@ public struct CommandQueue: Equatable {
         return (next, dropped)
     }
 
+    /// Takes out every stale calibration, wherever it sits, without waiting
+    /// for a connection to dequeue it.
+    ///
+    /// - Returns: the entries removed.
+    public mutating func removeStale(now: Date = Date()) -> [QueuedCommand] {
+        let stale = entries.filter { $0.isStale(now: now) }
+        entries.removeAll { $0.isStale(now: now) }
+        return stale
+    }
+
     /// The first flagged command that has waited long enough to tell the
-    /// user about.
+    /// user about. A stale calibration is not one: it will never be sent.
     public func firstDelayed(now: Date = Date()) -> QueuedCommand? {
-        entries.first { $0.isDelayed(now: now) }
+        entries.first { $0.isDelayed(now: now) && !$0.isStale(now: now) }
     }
 
     /// Removes the most recent entry for `command`, leaving the rest in order.

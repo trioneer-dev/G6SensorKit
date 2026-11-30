@@ -34,6 +34,11 @@ extension G6CGMManager {
     /// Re-evaluates every lifecycle alert and raises or retracts as needed.
     /// Safe to call often — an alert already raised is not raised again.
     func evaluateAlerts() {
+        // A stale calibration is reported as not applied now, not when a
+        // connection finally dequeues it, which on a dead transmitter is
+        // never.
+        expireStaleCommands()
+
         var due: Set<G6Alert> = []
         let now = Date()
 

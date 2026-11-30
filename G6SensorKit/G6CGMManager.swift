@@ -86,8 +86,9 @@ public final class G6CGMManager: CGMManager {
 
     /// Alerts currently raised, so an ongoing condition is not re-issued on
     /// every connection. In memory only: on relaunch the first evaluation
-    /// re-raises whatever still applies.
-    var raisedAlerts: Set<G6Alert> = []
+    /// re-raises whatever still applies. Locked: evaluations run on the
+    /// peripheral queue and on the host's plugin queue.
+    let lockedRaisedAlerts: Locked<Set<G6Alert>> = Locked([])
 
     var delegateForAlerts: WeakSynchronizedDelegate<CGMManagerDelegate> { delegate }
 
@@ -517,7 +518,7 @@ public final class G6CGMManager: CGMManager {
         session?.stop()
         lockedCommandQueue.mutate { $0.removeAll() }
         lockedInFlightCommand.mutate { $0 = nil }
-        raisedAlerts = []
+        lockedRaisedAlerts.mutate { $0 = [] }
 
         mutateState { state in
             state.transmitterID = id
@@ -577,7 +578,7 @@ public final class G6CGMManager: CGMManager {
         for alert in G6Alert.allCases {
             await delegate?.retractAlert(identifier: Alert.Identifier(managerIdentifier: Self.pluginIdentifier, alertIdentifier: alert.identifier))
         }
-        raisedAlerts = []
+        lockedRaisedAlerts.mutate { $0 = [] }
         await delegate?.cgmManagerWantsDeletion(self)
     }
 
@@ -1103,7 +1104,7 @@ extension G6CGMManager: TransmitterCommandSource {
 
         // A fresh failure deserves its own alert even if an earlier one is
         // still showing; the host replaces it under the same identifier.
-        raisedAlerts.remove(.commandFailed)
+        lockedRaisedAlerts.mutate { $0.remove(.commandFailed) }
 
         mutateState { state in
             state.recordUndelivered(UndeliveredCommand(entry: entry, reason: reason))

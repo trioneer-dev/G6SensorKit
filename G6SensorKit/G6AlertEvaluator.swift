@@ -118,7 +118,13 @@ extension G6CGMManager {
     }
 
     private func reconcileAlerts(due: Set<G6Alert>, delayed: Command?, undelivered: [UndeliveredCommand]) {
-        let previously = raisedAlerts
+        // Read and replace in one step, so two evaluations running at once
+        // cannot both issue the same alert.
+        var previously: Set<G6Alert> = []
+        lockedRaisedAlerts.mutate { raised in
+            previously = raised
+            raised = due
+        }
 
         for alert in due.subtracting(previously) {
             log.default("Issuing alert: %{public}@", alert.rawValue)
@@ -142,7 +148,5 @@ extension G6CGMManager {
                 }
             }
         }
-
-        raisedAlerts = due
     }
 }

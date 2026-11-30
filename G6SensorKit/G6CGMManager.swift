@@ -491,17 +491,11 @@ public final class G6CGMManager: CGMManager {
                 delegate?.cgmManager(self, hasNew: [sensorEnded])
             }
 
-            // Best effort: if the old transmitter happens to be connected
-            // right now, tell it to stop. Once it is off the sensor there is
-            // nothing to send to, so this is not worth waiting on. A passive
-            // session cannot send anything at all.
-            if !state.passiveModeEnabled, connectionPhase == .connected, let active = session as? TransmitterSession {
-                log.default("Old transmitter still connected; sending session stop before switching")
-                active.commandSource = self
-                lockedCommandQueue.mutate { $0 = CommandQueue([.stopSensor(at: Date())]) }
-            } else {
-                log.default("Old transmitter not connected; its session is left as-is")
-            }
+            // No stop is sent to the old transmitter: commands go out only
+            // in a connection cycle, and the session is stopped below. It is
+            // off the sensor by now, and waiting up to five minutes for its
+            // next cycle is not worth holding up the swap.
+            log.default("Leaving the old transmitter's session as-is")
         }
 
         // Record the end of the old transmitter before its dates are cleared,

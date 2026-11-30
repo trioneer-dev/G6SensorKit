@@ -103,18 +103,35 @@ struct G6CodeBoxField: View {
     let allowedCharacters: AllowedCharacters
     var focused: FocusState<Bool>.Binding
 
+    /// ASCII only: Dexcom codes are [A-Z0-9], and `isLetter`/`isNumber`
+    /// would also let through accented letters and other scripts' digits.
+    private func isAllowed(_ character: Character) -> Bool {
+        guard character.isASCII else {
+            return false
+        }
+        switch allowedCharacters {
+        case .alphanumericUppercased:
+            return character.isLetter || character.isNumber
+        case .numeric:
+            return character.isNumber
+        }
+    }
+
     private var filteredText: Binding<String> {
         Binding(
             get: { text },
             set: { newValue in
+                // A paste such as "ID: 88H03B" carries a label. Keep the run
+                // that is exactly one code long rather than gluing the label
+                // onto the front ("ID88H0").
+                let runs = newValue.split(whereSeparator: { !isAllowed($0) })
                 let filtered: String
-                switch allowedCharacters {
-                case .alphanumericUppercased:
-                    filtered = newValue.filter { $0.isLetter || $0.isNumber }.uppercased()
-                case .numeric:
-                    filtered = newValue.filter(\.isNumber)
+                if runs.count > 1, let code = runs.first(where: { $0.count == length }) {
+                    filtered = String(code)
+                } else {
+                    filtered = String(newValue.filter(isAllowed).prefix(length))
                 }
-                text = String(filtered.prefix(length))
+                text = filtered.uppercased()
             }
         )
     }
@@ -385,7 +402,7 @@ struct G6TransmitterIDEntryView: View {
                     .frame(maxWidth: .infinity)
                     .onChange(of: transmitterID) {
                         validationMessage = nil
-                        autoSubmitIfComplete()
+                        validateIfComplete()
                     }
 
                     VStack(spacing: 6) {
@@ -447,18 +464,16 @@ struct G6TransmitterIDEntryView: View {
         }
     }
 
-    /// A complete ID submits itself, typed or scanned: with the boxes full
-    /// there is nothing left to enter. A short delay lets the last box
-    /// visibly fill first.
-    private func autoSubmitIfComplete() {
-        guard transmitterID.count == 6, !isG5 else {
+    /// A complete ID is checked but never submitted on its own: in replace
+    /// mode submitting ends the running session, so the user confirms with
+    /// Continue.
+    private func validateIfComplete() {
+        guard transmitterID.count == 6 else {
             return
         }
         fieldFocused = false
-        let submitted = transmitterID
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            guard transmitterID == submitted else { return }
-            didSubmit(submitted)
+        if isG5 {
+            validationMessage = Self.g5Message
         }
     }
 
@@ -510,7 +525,7 @@ struct G6TransmitterIDEntryView: View {
             return
         }
 
-        // Assigning the field fires the auto-submit path, same as typing.
+        // Fills the boxes for the user to check, same as typing.
         transmitterID = candidate
     }
 
@@ -547,11 +562,15 @@ struct G6TransmitterIDEntryView: View {
         }
 
         if isG5 {
-            validationMessage = LocalizedString("IDs that begin with 4 belong to Dexcom G5 transmitters, which this app does not support.", comment: "Validation message for G5 transmitter ID")
+            validationMessage = Self.g5Message
             return
         }
 
         didSubmit(transmitterID)
+    }
+
+    private static var g5Message: String {
+        LocalizedString("IDs that begin with 4 belong to Dexcom G5 transmitters, which this app does not support.", comment: "Validation message for G5 transmitter ID")
     }
 }
 

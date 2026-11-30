@@ -609,6 +609,11 @@ public final class G6CGMManager: CGMManager {
         return !state.passiveModeEnabled
     }
 
+    /// In passive mode the Dexcom app alerts; in direct mode the host does.
+    public var providesOwnGlucoseAlerts: Bool {
+        return state.passiveModeEnabled
+    }
+
     public var shouldSyncToRemoteService: Bool {
         return state.shouldSyncToRemoteService
     }

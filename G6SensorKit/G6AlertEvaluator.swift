@@ -39,6 +39,12 @@ extension G6CGMManager {
         // never.
         expireStaleCommands()
 
+        // Passive mode: the Dexcom app alerts the user, so raise nothing here.
+        guard !state.passiveModeEnabled else {
+            reconcileAlerts(due: [], delayed: nil, undelivered: [])
+            return
+        }
+
         var due: Set<G6Alert> = []
         let now = Date()
 

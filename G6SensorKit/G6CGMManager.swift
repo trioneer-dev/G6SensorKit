@@ -538,6 +538,7 @@ public final class G6CGMManager: CGMManager {
             state.undeliveredCommands = []
             state.lastSessionStartFailure = nil
             state.battery = nil
+            state.algorithmStateDate = nil
         }
 
         applyTransmitterSlot()
@@ -927,6 +928,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
             state.transmitterStartDate = glucose.activationDate
             state.sensorStartDate = sessionStartDate
             state.algorithmStateRawValue = glucose.calibrationStateRawValue
+            state.algorithmStateDate = Date()
 
             // The transmitter's state is the verdict on a start attempt.
             let algorithmState = CalibrationState(rawValue: glucose.calibrationStateRawValue)

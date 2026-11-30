@@ -24,6 +24,7 @@ import G6SensorCore
 final class G6CalibrationViewModel: ObservableObject, G6CGMManagerObserver {
     @Published private(set) var latestReading: G6StoredReading?
     @Published private(set) var algorithmState: CalibrationState?
+    @Published private(set) var algorithmStateDate: Date?
     @Published private(set) var now = Date()
 
     private var tick: Timer?
@@ -31,6 +32,7 @@ final class G6CalibrationViewModel: ObservableObject, G6CGMManagerObserver {
     init(cgmManager: G6CGMManager) {
         latestReading = cgmManager.state.latestReading
         algorithmState = cgmManager.state.algorithmStateRawValue.map(CalibrationState.init(rawValue:))
+        algorithmStateDate = cgmManager.state.algorithmStateDate
         cgmManager.addStateObserver(self)
 
         let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
@@ -48,6 +50,7 @@ final class G6CalibrationViewModel: ObservableObject, G6CGMManagerObserver {
         DispatchQueue.main.async {
             self.latestReading = manager.state.latestReading
             self.algorithmState = manager.state.algorithmStateRawValue.map(CalibrationState.init(rawValue:))
+            self.algorithmStateDate = manager.state.algorithmStateDate
         }
     }
 
@@ -87,10 +90,15 @@ final class G6CalibrationViewModel: ObservableObject, G6CGMManagerObserver {
         readiness(at: now)
     }
 
-    /// A fresh, flat reading is needed to compare the fingerstick against;
-    /// when the transmitter asks without giving one, there is nothing to wait for.
+    /// A fresh, flat reading is needed to compare the fingerstick against; when
+    /// the transmitter asks without giving one, it must have reported recently.
     func readiness(at date: Date) -> Readiness {
         if let state = algorithmState, state.needsCalibration, !state.hasReliableGlucose {
+            guard let reported = algorithmStateDate,
+                  date.timeIntervalSince(reported) <= Self.readingFreshnessInterval
+            else {
+                return .noFreshReading
+            }
             return .requestedWithoutReading
         }
         guard let reading = freshReading(at: date) else {

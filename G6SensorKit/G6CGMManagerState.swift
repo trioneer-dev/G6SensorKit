@@ -95,6 +95,9 @@ public struct G6CGMManagerState: RawRepresentable {
     /// taken from here rather than from the start date alone.
     public var algorithmStateRawValue: UInt8?
 
+    /// When the transmitter last reported its algorithm state, usable reading or not.
+    public var algorithmStateDate: Date?
+
     /// Why the last attempt to start a sensor failed, if it did. Kept so the
     /// UI can explain a refusal instead of showing "No Sensor" as though
     /// nothing had been tried.
@@ -173,6 +176,7 @@ public struct G6CGMManagerState: RawRepresentable {
         lastSessionStartFailure: String? = nil,
         undeliveredCommands: [UndeliveredCommand] = [],
         algorithmStateRawValue: UInt8? = nil,
+        algorithmStateDate: Date? = nil,
         battery: G6BatteryStatus? = nil
     ) {
         self.transmitterID = transmitterID
@@ -195,6 +199,7 @@ public struct G6CGMManagerState: RawRepresentable {
         self.lastSessionStartFailure = lastSessionStartFailure
         self.undeliveredCommands = undeliveredCommands
         self.algorithmStateRawValue = algorithmStateRawValue
+        self.algorithmStateDate = algorithmStateDate
         self.battery = battery
     }
 
@@ -251,6 +256,7 @@ public struct G6CGMManagerState: RawRepresentable {
                 ?? (rawValue["undeliveredCommand"] as? [String: Any]).flatMap(UndeliveredCommand.init(rawValue:)).map { [$0] }
                 ?? [],
             algorithmStateRawValue: (rawValue["algorithmState"] as? Int).map { UInt8(clamping: $0) },
+            algorithmStateDate: rawValue["algorithmStateDate"] as? Date,
             battery: (rawValue["battery"] as? G6BatteryStatus.RawValue).flatMap(G6BatteryStatus.init(rawValue:))
         )
 
@@ -305,6 +311,7 @@ public struct G6CGMManagerState: RawRepresentable {
             raw["undeliveredCommands"] = undeliveredCommands.map(\.rawValue)
         }
         raw["algorithmState"] = algorithmStateRawValue.map { Int($0) }
+        raw["algorithmStateDate"] = algorithmStateDate
 
         raw["battery"] = battery?.rawValue
 
@@ -690,6 +697,7 @@ extension G6CGMManagerState: Equatable {
             && lhs.lastSessionStartFailure == rhs.lastSessionStartFailure
             && lhs.undeliveredCommands == rhs.undeliveredCommands
             && lhs.algorithmStateRawValue == rhs.algorithmStateRawValue
+            && lhs.algorithmStateDate == rhs.algorithmStateDate
             && lhs.battery == rhs.battery
             && lhs.configuredByAnotherController == rhs.configuredByAnotherController
             && lhs.watchDirectReadEnabled == rhs.watchDirectReadEnabled

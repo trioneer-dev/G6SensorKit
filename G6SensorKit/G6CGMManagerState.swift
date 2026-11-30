@@ -227,8 +227,10 @@ public struct G6CGMManagerState: RawRepresentable {
         if sensorStartDate == nil, let transmitterStartDate = transmitterStartDate {
             let offset = (rawValue["sensorStartOffset"] as? UInt32)
                 ?? (rawValue["sensorStartOffset"] as? Int).map { UInt32(clamping: $0) }
-            if let offset = offset {
-                sensorStartDate = transmitterStartDate.addingTimeInterval(TimeInterval(offset))
+            // UInt32.max is CGMBLEKit's "no session"; a start in the future is no session either.
+            if let offset = offset, offset != .max {
+                let start = transmitterStartDate.addingTimeInterval(TimeInterval(offset))
+                sensorStartDate = start <= Date() ? start : nil
             }
         }
 

@@ -202,6 +202,15 @@ public struct CommandQueue: Equatable {
         entries.first { $0.isDelayed(now: now) }
     }
 
+    /// Removes the most recent entry for `command`, leaving the rest in order.
+    @discardableResult public mutating func remove(_ command: Command) -> Bool {
+        guard let index = entries.lastIndex(where: { $0.command == command }) else {
+            return false
+        }
+        entries.remove(at: index)
+        return true
+    }
+
     public mutating func removeAll() {
         entries.removeAll()
     }

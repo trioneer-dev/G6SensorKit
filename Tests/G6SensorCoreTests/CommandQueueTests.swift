@@ -170,4 +170,17 @@ class CommandQueueTests: XCTestCase {
 
         XCTAssertEqual(UndeliveredCommand(rawValue: undelivered.rawValue), undelivered)
     }
+
+    func testRemoveTakesThatCommandNotTheHead() {
+        // A queue restored from older state can hold a command ahead of the
+        // one just queued; removing the new one must leave it in place.
+        let calibration = Command.calibrateSensor(toMgDL: 120, at: now)
+        let start = Command.startSensor(at: now, sensorCode: .none)
+        var queue = CommandQueue([calibration, start])
+
+        XCTAssertTrue(queue.remove(start))
+        XCTAssertEqual(queue.commands, [calibration])
+        XCTAssertFalse(queue.remove(start))
+        XCTAssertEqual(queue.commands, [calibration])
+    }
 }

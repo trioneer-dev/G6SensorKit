@@ -376,8 +376,10 @@ public final class G6CGMManager: CGMManager {
         #if targetEnvironment(simulator)
         // No link will ever drain the queue in the simulator; apply the
         // command to state directly, mirroring didComplete on hardware,
-        // so End Sensor / Start New Sensor work end-to-end there.
-        lockedCommandQueue.mutate { _ = $0.dequeue() }
+        // so End Sensor / Start New Sensor work end-to-end there. Remove
+        // this command, not the head: a queue restored from older state
+        // may hold others ahead of it.
+        lockedCommandQueue.mutate { $0.remove(command) }
         if case .stopSensor = command, state.sensorStartDate != nil {
             let sensorEnded = PersistedCgmEvent(
                 date: Date(),

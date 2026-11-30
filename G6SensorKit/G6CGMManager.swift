@@ -457,18 +457,22 @@ public final class G6CGMManager: CGMManager {
 
         log.default("Switching to %{public}@ mode", enabled ? "passive" : "direct")
 
+        // Commands belong to the mode they were queued in: replayed later they
+        // could stop a session the Dexcom app has since started.
+        lockedCommandQueue.mutate { $0.removeAll() }
+        lockedInFlightCommand.mutate { $0 = nil }
+
+        // Detached before stopping, so an in-flight cycle can neither dequeue
+        // nor report an error into the new mode.
+        session?.delegate = nil
+        (session as? TransmitterSession)?.commandSource = nil
         session?.stop()
         session = nil
-
-        // Queued commands belong to the mode they were queued in. Passive
-        // mode can't deliver them, and carrying them back into direct mode
-        // would replay a stale stop or start — possibly days later, against
-        // a session the Dexcom app has since started.
-        lockedCommandQueue.mutate { $0.removeAll() }
 
         mutateState { state in
             state.passiveModeEnabled = enabled
             state.pendingCommands = []
+            state.undeliveredCommands = []
         }
 
         startSession()
@@ -1046,6 +1050,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
 extension G6CGMManager: TransmitterCommandSource {
 
     public func dequeuePendingCommand(for session: any TransmitterSessioning) -> Command? {
+        guard !state.passiveModeEnabled, session === self.session else {
+            return nil
+        }
+
         var next: QueuedCommand?
         var dropped: [QueuedCommand] = []
         lockedCommandQueue.mutate { queue in

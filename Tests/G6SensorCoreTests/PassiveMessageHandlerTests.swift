@@ -223,14 +223,18 @@ class PassiveMessageHandlerTests: XCTestCase {
     // MARK: - Unknown traffic
 
     func testUnknownOpcode() {
-        // 0x09 (disconnectTx) is a known opcode but meaningless as observed
-        // traffic; 0x7f is not an opcode at all.
-        for hex in ["0900aa55", "7f00aa55"] {
-            let events = handler().handleControl(Data(hexadecimalString: hex)!, at: now)
-            guard case .unknown(let data) = events.first, events.count == 1 else {
-                return XCTFail("Expected unknown for \(hex), got \(events)")
-            }
-            XCTAssertEqual(hex, data.hexadecimalString)
+        // 0x7f is not an opcode at all.
+        let events = handler().handleControl(Data(hexadecimalString: "7f00aa55")!, at: now)
+        guard case .unknown(let data) = events.first, events.count == 1 else {
+            return XCTFail("Expected unknown, got \(events)")
+        }
+        XCTAssertEqual("7f00aa55", data.hexadecimalString)
+    }
+
+    func testKnownUnhandledOpcodeIsIgnored() {
+        // Battery and session-stop replies are the other client's business.
+        for hex in ["2300aa55", "2900aa55"] {
+            XCTAssertTrue(handler().handleControl(Data(hexadecimalString: hex)!, at: now).isEmpty, hex)
         }
     }
 }

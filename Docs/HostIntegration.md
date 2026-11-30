@@ -168,7 +168,6 @@ absent (every G6SensorKit state carries both). Legacy key handling:
 | `transmitterID` | Required, same key |
 | `transmitterStartDate` | Same key |
 | `sensorStartOffset` (seconds since activation) | Mapped to `sensorStartDate = transmitterStartDate + offset` |
-| `transmitterExpiryInDays` | Same key (Int) |
 | `shouldSyncToRemoteService` | Same key |
 | *(absent)* | `passiveModeEnabled = true`, `isOnboarded = true` — CGMBLEKit ran passive-only, so migrated users keep exactly the behavior they had and never see onboarding |
 

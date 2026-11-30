@@ -137,7 +137,9 @@ final class PassiveMessageHandler {
             return [.transmitterVersion(message)]
 
         default:
-            return [.unknown(data)]
+            // A known opcode this session has no use for (battery, session
+            // start/stop replies): not worth an "unknown data" log every cycle.
+            return []
         }
     }
 

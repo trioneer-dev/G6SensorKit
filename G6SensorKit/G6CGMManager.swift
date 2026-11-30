@@ -795,6 +795,11 @@ extension G6CGMManager: TransmitterSessionDelegate {
     public func transmitterSession(_ session: any TransmitterSessioning, didRead glucose: Glucose) {
         reconcileSession(with: glucose)
 
+        // The Dexcom app can read glucose twice in one connection.
+        guard syncIdentifier(for: glucose) != state.latestReading?.syncIdentifier else {
+            return
+        }
+
         guard let sample = newGlucoseSample(from: glucose) else {
             // Unreliable value: tell the host explicitly so it can surface
             // staleness rather than silently showing nothing.

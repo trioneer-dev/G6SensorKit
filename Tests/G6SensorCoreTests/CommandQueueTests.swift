@@ -208,4 +208,22 @@ class CommandQueueTests: XCTestCase {
 
         XCTAssertNil(queue.firstDelayed(now: now))
     }
+
+    func testClockSetBackCountsAsWaited() {
+        // Queued and measured an hour "ahead" of now: the clock was set back.
+        let ahead = now.addingTimeInterval(.hours(1))
+        let calibration = QueuedCommand(.calibrateSensor(toMgDL: 120, at: ahead), queuedAt: ahead, notifyIfUndelivered: true)
+        let stop = QueuedCommand(.stopSensor(at: ahead), queuedAt: ahead, notifyIfUndelivered: true)
+
+        XCTAssertTrue(calibration.isStale(now: now))
+        XCTAssertTrue(stop.isDelayed(now: now))
+    }
+
+    func testSmallClockCorrectionKeepsAFreshCalibration() {
+        let justAhead = now.addingTimeInterval(30)
+        let calibration = QueuedCommand(.calibrateSensor(toMgDL: 120, at: justAhead), queuedAt: justAhead, notifyIfUndelivered: true)
+
+        XCTAssertFalse(calibration.isStale(now: now))
+        XCTAssertFalse(calibration.isDelayed(now: now))
+    }
 }

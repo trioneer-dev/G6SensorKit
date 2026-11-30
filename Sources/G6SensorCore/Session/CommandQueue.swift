@@ -61,7 +61,7 @@ public struct QueuedCommand: Equatable {
         guard notifyIfUndelivered else {
             return false
         }
-        return now.timeIntervalSince(queuedAt) > CommandQueue.delayedInterval
+        return CommandQueue.hasWaited(since: queuedAt, longerThan: CommandQueue.delayedInterval, now: now)
     }
 
     /// A calibration too old to send: the blood it was measured from no
@@ -70,7 +70,7 @@ public struct QueuedCommand: Equatable {
         guard case let .calibrateSensor(_, date) = command else {
             return false
         }
-        return now.timeIntervalSince(date) > CommandQueue.staleCalibrationInterval
+        return CommandQueue.hasWaited(since: date, longerThan: CommandQueue.staleCalibrationInterval, now: now)
     }
 }
 
@@ -135,6 +135,19 @@ public struct CommandQueue: Equatable {
     /// Three missed connection cycles. One missed cycle is ordinary; three
     /// in a row means something is wrong with the link.
     public static let delayedInterval: TimeInterval = .minutes(15)
+
+    /// How far in the future a timestamp may sit before it is taken to mean
+    /// the clock was set back. Small automatic corrections stay under it.
+    static let clockSetBackTolerance: TimeInterval = .minutes(1)
+
+    /// Whether more than `interval` has passed since `date`. A date well in
+    /// the future means the clock was set back and the real wait is unknown,
+    /// so it counts as waited: an old calibration must not look fresh, and
+    /// a stuck command must still be reported.
+    static func hasWaited(since date: Date, longerThan interval: TimeInterval, now: Date) -> Bool {
+        let elapsed = now.timeIntervalSince(date)
+        return elapsed > interval || elapsed < -clockSetBackTolerance
+    }
 
     public private(set) var entries: [QueuedCommand]
 

@@ -5,6 +5,10 @@
       "comment": "Label for the saved session length",
       "extractionState": "manual"
     },
+    "There is no sensor reading to compare against yet, so your fingerstick is sent as entered.": {
+      "comment": "Calibration requested without a sensor reading: explanation",
+      "extractionState": "manual"
+    },
     "This also changes the sensor you are wearing now. With %1$@ it ends on %2$@.": {
       "comment": "Session length footer while a session runs (1: length in days, 2: end date)",
       "extractionState": "manual"
@@ -19,6 +23,10 @@
     },
     "With %1$@, the sensor you are wearing ended on %2$@. It will show as expired and its expiry alerts go off right away.": {
       "comment": "Confirmation message when a shorter session length ends the current sensor (1: length in days, 2: end date)",
+      "extractionState": "manual"
+    },
+    "Your transmitter is asking for a calibration": {
+      "comment": "Calibration requested without a sensor reading: title",
       "extractionState": "manual"
     },
     "—": {

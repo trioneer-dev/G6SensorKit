@@ -23,12 +23,14 @@ import G6SensorCore
 /// fresh forever.
 final class G6CalibrationViewModel: ObservableObject, G6CGMManagerObserver {
     @Published private(set) var latestReading: G6StoredReading?
+    @Published private(set) var algorithmState: CalibrationState?
     @Published private(set) var now = Date()
 
     private var tick: Timer?
 
     init(cgmManager: G6CGMManager) {
         latestReading = cgmManager.state.latestReading
+        algorithmState = cgmManager.state.algorithmStateRawValue.map(CalibrationState.init(rawValue:))
         cgmManager.addStateObserver(self)
 
         let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
@@ -45,6 +47,7 @@ final class G6CalibrationViewModel: ObservableObject, G6CGMManagerObserver {
     func g6CGMManagerDidUpdateState(_ manager: G6CGMManager) {
         DispatchQueue.main.async {
             self.latestReading = manager.state.latestReading
+            self.algorithmState = manager.state.algorithmStateRawValue.map(CalibrationState.init(rawValue:))
         }
     }
 
@@ -56,24 +59,41 @@ final class G6CalibrationViewModel: ObservableObject, G6CGMManagerObserver {
     /// Why calibration is or is not currently possible.
     enum Readiness {
         case ready
+        /// The transmitter asks for a calibration and has no usable reading
+        /// to compare against (initial calibrations, calibration errors).
+        case requestedWithoutReading
         case noFreshReading
         case notFlat
+
+        var allowsSending: Bool {
+            self == .ready || self == .requestedWithoutReading
+        }
     }
 
     var freshReading: G6StoredReading? {
+        freshReading(at: now)
+    }
+
+    func freshReading(at date: Date) -> G6StoredReading? {
         guard let reading = latestReading,
-              now.timeIntervalSince(reading.date) <= Self.readingFreshnessInterval
+              date.timeIntervalSince(reading.date) <= Self.readingFreshnessInterval
         else {
             return nil
         }
         return reading
     }
 
-    /// Calibrating teaches the sensor from the difference between the
-    /// fingerstick and the current reading; a reading that is moving cannot
-    /// be compared fairly, so calibration requires a flat trend.
     var readiness: Readiness {
-        guard let reading = freshReading else {
+        readiness(at: now)
+    }
+
+    /// A fresh, flat reading is needed to compare the fingerstick against;
+    /// when the transmitter asks without giving one, there is nothing to wait for.
+    func readiness(at date: Date) -> Readiness {
+        if let state = algorithmState, state.needsCalibration, !state.hasReliableGlucose {
+            return .requestedWithoutReading
+        }
+        guard let reading = freshReading(at: date) else {
             return .noFreshReading
         }
         guard G6TrendArrow(dexcomRateMgDLPerMinute: reading.trendRateMgDLPerMinute) == .flat else {
@@ -94,6 +114,8 @@ struct G6CalibrationView: View {
     @State private var validationMessage: String?
     @State private var showingGuide = false
     @State private var showingDeviationWarning = false
+    /// The deviation when Send was tapped, so the alert does not change under the user.
+    @State private var warnedDeviationMgDL: Double = 0
 
     @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
 
@@ -137,7 +159,7 @@ struct G6CalibrationView: View {
     }
 
     private var isCalibrationBlocked: Bool {
-        return viewModel.readiness != .ready
+        return !viewModel.readiness.allowsSending
     }
 
     private var enteredMgDL: Double? {
@@ -147,16 +169,6 @@ struct G6CalibrationView: View {
         }
     }
 
-    private var deviationMgDL: Double? {
-        guard let entered = enteredMgDL, let current = currentValueMgDL else {
-            return nil
-        }
-        return abs(entered - current)
-    }
-
-    private var showsLargeDeviationWarning: Bool {
-        return (deviationMgDL ?? 0) >= Self.largeDeviationWarningMgDL
-    }
 
     private func sanitize(_ input: String) -> String {
         guard usesDecimals else {
@@ -239,6 +251,13 @@ struct G6CalibrationView: View {
                     switch viewModel.readiness {
                     case .ready:
                         EmptyView()
+                    case .requestedWithoutReading:
+                        G6CalloutBox(
+                            symbolName: "drop.fill",
+                            tint: .blue,
+                            title: LocalizedString("Your transmitter is asking for a calibration", comment: "Calibration requested without a sensor reading: title"),
+                            body: LocalizedString("There is no sensor reading to compare against yet, so your fingerstick is sent as entered.", comment: "Calibration requested without a sensor reading: explanation")
+                        )
                     case .noFreshReading:
                         G6CalloutBox(
                             symbolName: "exclamationmark.triangle.fill",
@@ -283,26 +302,40 @@ struct G6CalibrationView: View {
         } message: {
             Text(String(
                 format: LocalizedString("This is %1$@ away from the current sensor reading. A change this large can be bad for sensor accuracy; try to limit each calibration to at most %2$@ at a time.", comment: "Calibration deviation warning (1: deviation with unit, 2: recommended maximum with unit)"),
-                formatted(mgdl: deviationMgDL ?? 0),
+                formatted(mgdl: warnedDeviationMgDL),
                 formatted(mgdl: Self.largeDeviationWarningMgDL)
             ))
         }
     }
 
+    /// Range first, then a confirmation for a large jump from the current
+    /// reading: big corrections can teach the sensor the wrong thing.
     private func submitTapped() {
-        // A large jump from the current reading gets a confirmation first;
-        // big corrections can teach the sensor the wrong thing.
-        guard showsLargeDeviationWarning else {
-            submit()
+        guard viewModel.readiness(at: Date()).allowsSending, let valueMgDL = validatedEntryMgDL() else {
             return
         }
-        showingDeviationWarning = true
+        if let current = viewModel.freshReading(at: Date())?.glucoseMgDL,
+           abs(valueMgDL - current) >= Self.largeDeviationWarningMgDL {
+            warnedDeviationMgDL = abs(valueMgDL - current)
+            showingDeviationWarning = true
+            return
+        }
+        send(valueMgDL)
     }
 
+    /// Send Anyway: the gate is checked again, since the alert may have sat
+    /// open while the reading went stale or started moving.
     private func submit() {
+        guard viewModel.readiness(at: Date()).allowsSending, let valueMgDL = validatedEntryMgDL() else {
+            return
+        }
+        send(valueMgDL)
+    }
+
+    private func validatedEntryMgDL() -> Double? {
         guard let valueMgDL = enteredMgDL else {
             validationMessage = LocalizedString("Enter a number.", comment: "Validation message for non-numeric calibration entry")
-            return
+            return nil
         }
 
         guard (Self.minimumMgDL...Self.maximumMgDL).contains(valueMgDL) else {
@@ -311,9 +344,12 @@ struct G6CalibrationView: View {
                 displayGlucosePreference.format(quantity(fromMgDL: Self.minimumMgDL)),
                 displayGlucosePreference.format(quantity(fromMgDL: Self.maximumMgDL))
             )
-            return
+            return nil
         }
+        return valueMgDL
+    }
 
+    private func send(_ valueMgDL: Double) {
         // Flagged so a calibration that never lands is reported rather than
         // silently lost. It is never retried: it only means anything next to
         // the fingerstick it came from.

@@ -85,15 +85,11 @@ struct G6ReadingDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    /// Same bucketing as Trio and settings: at exactly -3.0 this showed a
+    /// diagonal while Trio got the triple arrow, and above ±8 an arrow where
+    /// the official apps show none.
     private var trendSymbol: String? {
-        guard let rate = reading.trendRateMgDLPerMinute else { return nil }
-        switch rate {
-        case ..<(-3): return "arrow.down"
-        case ..<(-1): return "arrow.down.right"
-        case ..<1: return "arrow.right"
-        case ..<3: return "arrow.up.right"
-        default: return "arrow.up"
-        }
+        G6TrendArrow(dexcomRateMgDLPerMinute: reading.trendRateMgDLPerMinute)?.symbolName
     }
 
     private var trendText: String {

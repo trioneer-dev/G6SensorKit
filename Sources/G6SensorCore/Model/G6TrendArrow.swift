@@ -21,8 +21,8 @@ public enum G6TrendArrow: Int, CaseIterable {
     case downDownDown = 7
 
     /// Beyond this the official apps show no arrow at all. Reachable: the
-    /// rate arrives as Int8 tenths (0x7F is the "no trend" sentinel), so
-    /// roughly -12.8 to +12.6 comes in over the wire.
+    /// rate arrives as Int8 tenths, with 0x7F the "no trend" sentinel and
+    /// Int8.min rejected, so -12.7 to +12.6 comes in over the wire.
     private static let dexcomArrowLimit = 8.0
 
     /// The Dexcom arrow for the rate the transmitter reported, in

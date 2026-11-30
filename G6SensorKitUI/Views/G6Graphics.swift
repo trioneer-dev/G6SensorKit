@@ -10,7 +10,25 @@
 //  screenshots, or copy are taken from the manufacturer.
 //
 
+import G6SensorCore
 import SwiftUI
+
+// MARK: - Trend arrow
+
+extension G6TrendArrow {
+    /// One SF Symbol per arrow, shared by every screen so the same rate
+    /// never looks different in two places. Double and triple arrows share
+    /// the straight symbol, as LoopKit draws ↑ for `.upUp`.
+    var symbolName: String {
+        switch self {
+        case .downDownDown, .downDown: return "arrow.down"
+        case .down: return "arrow.down.right"
+        case .flat: return "arrow.right"
+        case .up: return "arrow.up.right"
+        case .upUp, .upUpUp: return "arrow.up"
+        }
+    }
+}
 
 // MARK: - Palette
 

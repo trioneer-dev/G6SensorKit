@@ -160,13 +160,7 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         else {
             return nil
         }
-        switch arrow {
-        case .downDownDown, .downDown: return "arrow.down"
-        case .down: return "arrow.down.right"
-        case .flat: return "arrow.right"
-        case .up, .upUp: return "arrow.up.right"
-        case .upUpUp: return "arrow.up"
-        }
+        return arrow.symbolName
     }
 
     var lastReadingText: String {

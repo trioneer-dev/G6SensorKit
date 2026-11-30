@@ -511,17 +511,24 @@ struct G6TransmitterIDEntryView: View {
         #endif
     }
 
+    /// Shown over the camera for a code without a transmitter ID. The
+    /// transmitter box has two codes and either carries the ID; its own
+    /// codes have no GTIN, so the Dexcom check only picks the wording.
+    private func scanProblem(_ scan: G6PackageScan) -> String? {
+        guard scan.transmitterIDCandidate == nil else {
+            return nil
+        }
+        return scan.isDexcomPackage
+            ? LocalizedString("This code has no transmitter ID. Try the other code on the transmitter box.", comment: "Scanner hint: Dexcom barcode without a transmitter ID")
+            : LocalizedString("No transmitter ID in this code. Scan a code on the transmitter box.", comment: "Scanner hint: barcode without a transmitter ID")
+    }
+
     private func handleScan(_ scan: G6PackageScan) {
         showScanner = false
         scanFailedMessage = nil
 
-        // A usable ID outweighs the GTIN check: the transmitter box's own
-        // Data Matrices carry no (01) — the GTIN sits on a separate linear
-        // barcode — so gating on isDexcomPackage would reject the box.
+        // The scanner only delivers scans that passed scanProblem.
         guard let candidate = scan.transmitterIDCandidate else {
-            scanFailedMessage = scan.isDexcomPackage
-                ? LocalizedString("Scanned a Dexcom package, but couldn't find a transmitter ID in it. Type the ID manually.", comment: "Scanned Dexcom barcode without a transmitter ID")
-                : LocalizedString("That doesn't look like a Dexcom package. Try again or type the ID manually.", comment: "Scanned non-Dexcom barcode")
             return
         }
 
@@ -536,7 +543,7 @@ struct G6TransmitterIDEntryView: View {
 
     private var scannerSheet: some View {
         NavigationView {
-            G6PackageScannerView(onScan: handleScan, onStartFailure: handleScanStartFailure)
+            G6PackageScannerView(problem: scanProblem, onScan: handleScan, onStartFailure: handleScanStartFailure)
                 .edgesIgnoringSafeArea(.all)
                 .navigationTitle(Text(LocalizedString("Scan package code", comment: "Scanner screen title")))
                 .navigationBarTitleDisplayMode(.inline)
@@ -749,15 +756,20 @@ struct G6SensorCodeEntryView: View {
         #endif
     }
 
+    /// Shown over the camera for a code without a sensor code.
+    private func scanProblem(_ scan: G6PackageScan) -> String? {
+        guard scan.sensorCodeCandidate == nil else {
+            return nil
+        }
+        return LocalizedString("No sensor code in this code. Scan the code on the applicator label, not the sensor box.", comment: "Scanner hint: barcode without a sensor code")
+    }
+
     private func handleScan(_ scan: G6PackageScan) {
         showScanner = false
         scanFailedMessage = nil
 
-        // Applicator labels carry no GTIN, so unlike the transmitter-ID
-        // screen there is no Dexcom-package gate: either a sensor code
-        // falls out of the payload or it does not.
+        // The scanner only delivers scans that passed scanProblem.
         guard let candidate = scan.sensorCodeCandidate else {
-            scanFailedMessage = LocalizedString("Couldn't find a sensor code in that barcode. The code is in the Data Matrix on the applicator, not the sensor box.", comment: "Scanned barcode without a sensor code")
             return
         }
 
@@ -772,7 +784,7 @@ struct G6SensorCodeEntryView: View {
 
     private var scannerSheet: some View {
         NavigationView {
-            G6PackageScannerView(onScan: handleScan, onStartFailure: handleScanStartFailure)
+            G6PackageScannerView(problem: scanProblem, onScan: handleScan, onStartFailure: handleScanStartFailure)
                 .edgesIgnoringSafeArea(.all)
                 .navigationTitle(Text(LocalizedString("Scan applicator code", comment: "Scanner screen title (sensor code)")))
                 .navigationBarTitleDisplayMode(.inline)

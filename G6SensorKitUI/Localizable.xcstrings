@@ -415,6 +415,14 @@
       "comment": "Session phase: signal loss",
       "extractionState": "manual"
     },
+    "No sensor code in this code. Scan the code on the applicator label, not the sensor box.": {
+      "comment": "Scanner hint: barcode without a sensor code",
+      "extractionState": "manual"
+    },
+    "No transmitter ID in this code. Scan a code on the transmitter box.": {
+      "comment": "Scanner hint: barcode without a transmitter ID",
+      "extractionState": "manual"
+    },
     "Not available": {
       "comment": "Value when the transmitter reports no trend",
       "extractionState": "manual"
@@ -521,10 +529,6 @@
     },
     "Scan package code": {
       "comment": "Scan package barcode button",
-      "extractionState": "manual"
-    },
-    "Scanned a Dexcom package, but couldn't find a transmitter ID in it. Type the ID manually.": {
-      "comment": "Scanned Dexcom barcode without a transmitter ID",
       "extractionState": "manual"
     },
     "Send Calibration": {
@@ -675,10 +679,6 @@
       "comment": "Validation message for unrecognized sensor code",
       "extractionState": "manual"
     },
-    "That doesn't look like a Dexcom package. Try again or type the ID manually.": {
-      "comment": "Scanned non-Dexcom barcode",
-      "extractionState": "manual"
-    },
     "The 4-digit code is on the applicator’s adhesive label, and is unique to that sensor. Use the code from the applicator you are about to insert — a code from a different one will make readings inaccurate.": {
       "comment": "Sensor code: where to find it",
       "extractionState": "manual"
@@ -713,6 +713,10 @@
     },
     "This app works with Dexcom G6 and Dexcom ONE transmitters. Older G5 transmitters, whose IDs begin with 4, are not supported.": {
       "comment": "Transmitter ID: supported hardware note",
+      "extractionState": "manual"
+    },
+    "This code has no transmitter ID. Try the other code on the transmitter box.": {
+      "comment": "Scanner hint: Dexcom barcode without a transmitter ID",
       "extractionState": "manual"
     },
     "This transmitter is past the end of its life. It still reports readings for a running session, but cannot start a new sensor.": {
@@ -886,10 +890,6 @@
     "Allow camera access in Settings to scan the Data Matrix code on your sensor applicator.": {
       "extractionState": "manual",
       "comment": "Camera denied alert message (sensor code)"
-    },
-    "Couldn't find a sensor code in that barcode. The code is in the Data Matrix on the applicator, not the sensor box.": {
-      "extractionState": "manual",
-      "comment": "Scanned barcode without a sensor code"
     },
     "The camera couldn't start. Try again or type the code manually.": {
       "extractionState": "manual",

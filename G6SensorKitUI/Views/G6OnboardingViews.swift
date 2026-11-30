@@ -138,7 +138,9 @@ struct G6CodeBoxField: View {
 
     var body: some View {
         ZStack {
-            TextField("", text: filteredText)
+            // A label closure, not TextField(""): a literal title is extracted
+            // as an empty localization key.
+            TextField(text: filteredText) { EmptyView() }
                 .focused(focused)
                 .keyboardType(allowedCharacters == .alphanumericUppercased ? .asciiCapable : .numberPad)
                 .autocorrectionDisabled()

@@ -1,8 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "": {
-    },
     "—": {
       "comment": "Placeholder for missing value",
       "extractionState": "manual"

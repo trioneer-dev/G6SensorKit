@@ -778,6 +778,16 @@ extension G6CGMManager: DeviceConfigurationSharing {
         return state.watchDirectReadEnabled
     }
 
+    /// Later calibrations skip straight to the entry page.
+    public func markCalibrationAdviceSeen() {
+        guard !state.calibrationAdviceSeen else {
+            return
+        }
+        mutateState { state in
+            state.calibrationAdviceSeen = true
+        }
+    }
+
     public func setWatchDirectReadEnabled(_ enabled: Bool) {
         guard enabled != state.watchDirectReadEnabled else {
             return

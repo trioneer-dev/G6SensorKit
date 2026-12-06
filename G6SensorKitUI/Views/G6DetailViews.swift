@@ -111,63 +111,232 @@ final class G6CalibrationViewModel: ObservableObject, G6CGMManagerObserver {
     }
 }
 
-struct G6CalibrationView: View {
-
+/// Calibration as in G7SensorKit: the why, how and after advice the first
+/// time, then straight to the entry page.
+struct G6CalibrationFlowView: View {
     let cgmManager: G6CGMManager
-    let didSubmit: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        // Inside the pushed pages `dismiss` only pops, so the sheet's dismiss is handed down.
+        NavigationView {
+            Group {
+                if cgmManager.state.calibrationAdviceSeen {
+                    G6CalibrationEntryView(cgmManager: cgmManager, didFinish: { dismiss() })
+                } else {
+                    G6CalibrationAdvicePage(page: .why, cgmManager: cgmManager, didFinish: { dismiss() })
+                }
+            }
+            .navigationBarItems(leading: Button(LocalizedString("Cancel", comment: "Cancel button")) { dismiss() })
+        }
+        .navigationViewStyle(.stack)
+    }
+}
+
+/// The three advice pages, each followed by the next and then the entry page.
+private enum G6CalibrationAdvice: CaseIterable {
+    case why, how, after
+
+    var title: String {
+        switch self {
+        case .why: return LocalizedString("Before You Calibrate", comment: "Calibration why-page: navigation title and header text")
+        case .how: return LocalizedString("How to Calibrate", comment: "Calibration how-page: navigation title and header text")
+        case .after: return LocalizedString("After You Calibrate", comment: "Calibration after-page: navigation title and header text")
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .why: return "drop.fill"
+        case .how: return "checklist"
+        case .after: return "clock.arrow.circlepath"
+        }
+    }
+
+    var next: G6CalibrationAdvice? {
+        switch self {
+        case .why: return .how
+        case .how: return .after
+        case .after: return nil
+        }
+    }
+}
+
+private struct G6CalibrationAdvicePage: View {
+    let page: G6CalibrationAdvice
+    let cgmManager: G6CGMManager
+    let didFinish: () -> Void
+
+    var body: some View {
+        ScrollView {
+            G6CalibrationAdviceContent(page: page)
+                .padding()
+        }
+        .safeAreaInset(edge: .bottom) {
+            NavigationLink(destination: destination) {
+                Text(LocalizedString("Continue", comment: "Button title to continue"))
+                    .actionButtonStyle(.primary)
+            }
+            .padding()
+            .background(Color(.systemBackground))
+        }
+        .navigationBarTitle(Text(page.title), displayMode: .inline)
+    }
+
+    @ViewBuilder
+    private var destination: some View {
+        if let next = page.next {
+            G6CalibrationAdvicePage(page: next, cgmManager: cgmManager, didFinish: didFinish)
+        } else {
+            G6CalibrationEntryView(cgmManager: cgmManager, didFinish: didFinish)
+        }
+    }
+}
+
+/// All three advice pages on one sheet, opened from the entry page.
+private struct G6CalibrationAdviceSheet: View {
+    let didFinish: () -> Void
+
+    var body: some View {
+        NavigationView {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 32) {
+                    ForEach(Array(G6CalibrationAdvice.allCases.enumerated()), id: \.offset) { index, page in
+                        if index > 0 {
+                            Divider()
+                        }
+                        G6CalibrationAdviceContent(page: page)
+                    }
+                }
+                .padding()
+            }
+            .navigationBarTitle(Text(LocalizedString("Before You Calibrate", comment: "Navigation title of the full calibration advice sheet")), displayMode: .inline)
+            .navigationBarItems(trailing: Button(LocalizedString("Done", comment: "Button to dismiss a sheet"), action: didFinish))
+        }
+        .navigationViewStyle(.stack)
+    }
+}
+
+private struct G6CalibrationAdviceContent: View {
+    let page: G6CalibrationAdvice
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 12) {
+                Image(systemName: page.icon)
+                    .font(.largeTitle)
+                    .foregroundColor(.accentColor)
+                Text(page.title)
+                    .font(.title2)
+                    .fontWeight(.semibold)
+            }
+            switch page {
+            case .why:
+                Text(LocalizedString("With a sensor code, the G6 is factory calibrated and does not need calibrations. A calibration tells the sensor to use your meter value instead of its own value. Calibrate only when a small difference stays for hours and more than one fingerstick confirms it.", comment: "Calibration advice: calibration is optional"))
+                    .fixedSize(horizontal: false, vertical: true)
+                row(
+                    icon: "exclamationmark.triangle",
+                    title: LocalizedString("A large difference needs caution, not a calibration", comment: "Calibration advice heading: large differences"),
+                    body: LocalizedString("A large difference is usually temporary. One possible cause is pressure on the sensor while you sleep. Other possible causes are a new sensor that is still settling, or a fast glucose change that the sensor did not follow yet. A calibration to that value makes a large correction. When the cause goes away, the readings move just as far in the other direction. Wait and measure again. If the difference stays large, replace the sensor.", comment: "Calibration advice: large differences")
+                )
+            case .how:
+                row(
+                    icon: "arrow.right",
+                    title: LocalizedString("Only when glucose is stable", comment: "Calibration advice heading: stability"),
+                    body: LocalizedString("The trend must be flat. Do not calibrate if a meal, insulin, a correction or exercise in about the last hour can change your glucose. Do not calibrate while you treat a low. The sensor is several minutes behind blood glucose. A calibration while glucose changes teaches the sensor a wrong value.", comment: "Calibration advice: stability")
+                )
+                row(
+                    icon: "clock",
+                    title: LocalizedString("Not on the first day", comment: "Calibration advice heading: timing"),
+                    body: LocalizedString("The app does not accept calibrations during warmup. During the first 12 to 24 hours, readings can still settle. Wait a day before you decide that the sensor is wrong.", comment: "Calibration advice: timing")
+                )
+                row(
+                    icon: "hand.raised",
+                    title: LocalizedString("Wash your hands first", comment: "Calibration advice heading: clean hands"),
+                    body: LocalizedString("Wash and dry your hands with soap and water before the test. Do not use a hand gel. Sugar or lotion on a finger gives a wrong meter value, and the calibration teaches that value to the sensor.", comment: "Calibration advice: clean hands")
+                )
+                row(
+                    icon: "drop.triangle",
+                    title: LocalizedString("Fingersticks only", comment: "Calibration advice heading: fingersticks only"),
+                    body: LocalizedString("Calibrate only with a value from a blood glucose meter. Use a fingertip sample. Enter the exact value within 5 minutes of the test, and do not round it. Never calibrate with a reading from another CGM.", comment: "Calibration advice: fingersticks only")
+                )
+            case .after:
+                row(
+                    icon: "antenna.radiowaves.left.and.right",
+                    title: LocalizedString("Sent at the next connection", comment: "Calibration advice heading: when it is sent"),
+                    body: LocalizedString("The transmitter connects about every 5 minutes. The app sends the calibration at the next connection. Until then, the settings screen shows it as pending. If the app cannot send it in time, a notification tells you. Then you can enter a new value.", comment: "Calibration advice: when it is sent")
+                )
+                row(
+                    icon: "xmark.circle",
+                    title: LocalizedString("The transmitter may refuse it", comment: "Calibration advice heading: refusals"),
+                    body: LocalizedString("The transmitter checks every calibration. It may accept the value, ask for a second value, or reject it. When it asks for a value, a notification tells you.", comment: "Calibration advice: refusals")
+                )
+            }
+        }
+    }
+
+    private func row(icon: String, title: String, body: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon)
+                .font(.title3)
+                .foregroundColor(.accentColor)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.headline)
+                Text(body)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// The meter value, checked against the sensor reading before it is sent.
+struct G6CalibrationEntryView: View {
+    let cgmManager: G6CGMManager
+    let didFinish: () -> Void
 
     @StateObject private var viewModel: G6CalibrationViewModel
 
     @State private var entry: String = ""
     @State private var validationMessage: String?
-    @State private var showingGuide = false
     @State private var showingDeviationWarning = false
-    /// The deviation when Send was tapped, so the alert does not change under the user.
+    @State private var showingAdvice = false
+    /// The deviation when Calibrate was tapped, so the alert does not change under the user.
     @State private var warnedDeviationMgDL: Double = 0
+    @FocusState private var fieldFocused: Bool
 
     @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
+    @Environment(\.guidanceColors) private var guidanceColors
 
     private static let minimumMgDL: Double = 40
     private static let maximumMgDL: Double = 400
 
-    /// Deviation from the current reading at or beyond which the big-change
-    /// warning shows (mg/dL).
+    /// Deviation from the current reading at which the warning shows (mg/dL).
     private static let largeDeviationWarningMgDL: Double = 40
 
-    init(cgmManager: G6CGMManager, didSubmit: @escaping () -> Void) {
+    init(cgmManager: G6CGMManager, didFinish: @escaping () -> Void) {
         self.cgmManager = cgmManager
-        self.didSubmit = didSubmit
+        self.didFinish = didFinish
         _viewModel = StateObject(wrappedValue: G6CalibrationViewModel(cgmManager: cgmManager))
     }
 
     private var unit: LoopUnit {
-        return displayGlucosePreference.unit
+        displayGlucosePreference.unit
     }
 
     private var usesDecimals: Bool {
-        return unit != .milligramsPerDeciliter
+        unit != .milligramsPerDeciliter
     }
 
     private var decimalSeparator: String {
-        return Locale.current.decimalSeparator ?? "."
-    }
-
-    private func quantity(fromMgDL value: Double) -> LoopQuantity {
-        return LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: value)
+        Locale.current.decimalSeparator ?? "."
     }
 
     private func formatted(mgdl value: Double) -> String {
-        return displayGlucosePreference.format(quantity(fromMgDL: value))
-    }
-
-    /// Latest sensor reading in mg/dL, if one exists and is fresh enough to
-    /// calibrate against.
-    private var currentValueMgDL: Double? {
-        return viewModel.freshReading?.glucoseMgDL
-    }
-
-    private var isCalibrationBlocked: Bool {
-        return !viewModel.readiness.allowsSending
+        displayGlucosePreference.format(LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: value))
     }
 
     private var enteredMgDL: Double? {
@@ -177,12 +346,20 @@ struct G6CalibrationView: View {
         }
     }
 
+    private var deviationMgDL: Double? {
+        guard let entered = enteredMgDL,
+              (Self.minimumMgDL...Self.maximumMgDL).contains(entered),
+              let current = viewModel.freshReading?.glucoseMgDL
+        else {
+            return nil
+        }
+        return entered - current
+    }
 
     private func sanitize(_ input: String) -> String {
         guard usesDecimals else {
             return String(input.filter(\.isNumber).prefix(3))
         }
-
         var seenSeparator = false
         var result = ""
         for character in input {
@@ -197,43 +374,31 @@ struct G6CalibrationView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text(LocalizedString("Enter a fingerstick value", comment: "Calibration screen heading"))
-                        .font(.title2.bold())
-
-                    Text(LocalizedString("Use a fingerstick reading from your meter that you take now. Wash and dry your hands first. A value from unwashed fingers can be very wrong, and it teaches the sensor a wrong value.", comment: "Calibration instructions"))
-
-                    Button {
-                        showingGuide = true
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "questionmark.circle.fill")
-                            Text(LocalizedString("HOW TO CALIBRATE", comment: "Calibration help button"))
-                                .font(.subheadline.weight(.semibold))
-                        }
-                    }
-
-                    HStack {
-                        Text(LocalizedString("Current sensor reading", comment: "Calibration: current reading label"))
-                        Spacer()
-                        if let current = currentValueMgDL {
-                            Text(formatted(mgdl: current))
-                                .foregroundColor(.secondary)
-                        } else {
-                            Text(LocalizedString("—", comment: "Placeholder for missing value"))
+        List {
+            Section {
+                HStack {
+                    Text(LocalizedString("Sensor Reading", comment: "Calibration entry row: the current sensor value"))
+                    Spacer()
+                    if let reading = viewModel.freshReading {
+                        Text(formatted(mgdl: reading.glucoseMgDL))
+                            .foregroundColor(.secondary)
+                        if let arrow = G6TrendArrow(dexcomRateMgDLPerMinute: reading.trendRateMgDLPerMinute),
+                           let trend = GlucoseTrend(rawValue: arrow.rawValue) {
+                            Text(trend.symbol)
                                 .foregroundColor(.secondary)
                         }
+                    } else {
+                        Text(LocalizedString("–", comment: "Placeholder for a missing sensor reading"))
+                            .foregroundColor(.secondary)
                     }
-                    .font(.subheadline)
-
+                }
+                HStack {
+                    Text(LocalizedString("Meter Value", comment: "Calibration entry row: the fingerstick value field"))
+                    Spacer()
                     TextField(unit.localizedShortUnitString, text: $entry)
                         .keyboardType(usesDecimals ? .decimalPad : .numberPad)
-                        .font(.title3.monospaced())
-                        .padding()
-                        .background(Color(.secondarySystemBackground))
-                        .cornerRadius(10)
+                        .multilineTextAlignment(.trailing)
+                        .focused($fieldFocused)
                         .onChange(of: entry) { _, newValue in
                             let sanitized = sanitize(newValue)
                             if sanitized != newValue {
@@ -241,72 +406,80 @@ struct G6CalibrationView: View {
                             }
                             validationMessage = nil
                         }
-
-                    if let validationMessage = validationMessage {
-                        Text(validationMessage)
-                            .font(.subheadline)
-                            .foregroundColor(.red)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    G6CalloutBox(
-                        symbolName: "clock.fill",
-                        tint: .blue,
-                        title: LocalizedString("It may take a few minutes", comment: "Calibration callout title"),
-                        body: LocalizedString("The app sends the calibration when your transmitter connects again. This can take up to 5 minutes. The transmitter may accept it, ask for a second value, or reject it. The status on this screen shows the result.", comment: "Calibration callout body about delivery timing")
-                    )
-
-                    switch viewModel.readiness {
-                    case .ready:
-                        EmptyView()
-                    case .requestedWithoutReading:
-                        G6CalloutBox(
-                            symbolName: "drop.fill",
-                            tint: .blue,
-                            title: LocalizedString("Your transmitter is asking for a calibration", comment: "Calibration requested without a sensor reading: title"),
-                            body: LocalizedString("There is no sensor reading for comparison yet, so the app sends your fingerstick value as you entered it.", comment: "Calibration requested without a sensor reading: explanation")
-                        )
-                    case .noFreshReading:
-                        G6CalloutBox(
-                            symbolName: "exclamationmark.triangle.fill",
-                            tint: .orange,
-                            title: LocalizedString("No recent sensor reading", comment: "Calibration unavailable: title"),
-                            body: LocalizedString("A calibration compares your fingerstick with the current sensor reading, so it needs a recent reading. Wait for the next reading. Then calibrate.", comment: "Calibration unavailable: explanation")
-                        )
-                    case .notFlat:
-                        G6CalloutBox(
-                            symbolName: "exclamationmark.triangle.fill",
-                            tint: .orange,
-                            title: LocalizedString("Glucose is changing", comment: "Calibration unavailable while trend is not flat: title"),
-                            body: LocalizedString("A calibration compares your fingerstick with the current reading. This only works when your glucose is steady. Wait for a flat trend arrow (→). Then calibrate.", comment: "Calibration unavailable while trend is not flat: explanation")
-                        )
-                    }
-
                 }
-                .padding()
+                if let deviation = deviationMgDL {
+                    HStack {
+                        Text(LocalizedString("Difference", comment: "Calibration entry row: meter value minus sensor reading"))
+                        Spacer()
+                        Text((deviation >= 0 ? "+" : "−") + formatted(mgdl: abs(deviation)))
+                            .foregroundColor(abs(deviation) >= Self.largeDeviationWarningMgDL ? guidanceColors.warning : .secondary)
+                    }
+                }
+                if let validationMessage = validationMessage {
+                    Text(validationMessage)
+                        .font(.footnote)
+                        .foregroundColor(guidanceColors.critical)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(LocalizedString("With a sensor code, the G6 is factory calibrated. Calibrate only when glucose is steady.", comment: "Calibration entry: caution shown every time"))
+                    Button(action: { showingAdvice = true }) {
+                        Label(LocalizedString("Read Before Calibrating", comment: "Button on the calibration entry page that opens the full advice"), systemImage: "info.circle.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                }
             }
 
-            Button(action: submitTapped) {
-                Text(LocalizedString("Send Calibration", comment: "Calibration submit button"))
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(G6PrimaryButtonStyle())
-            .disabled(entry.isEmpty || isCalibrationBlocked)
-            .padding()
         }
-        .sheet(isPresented: $showingGuide) {
-            G6CalibrationGuideView(onDone: { showingGuide = false })
+        .insetGroupedListStyle()
+        .sheet(isPresented: $showingAdvice) {
+            G6CalibrationAdviceSheet(didFinish: { showingAdvice = false })
+        }
+        .safeAreaInset(edge: .bottom) {
+            // On the page background, just above the Calibrate bar.
+            if !warnings.isEmpty {
+                VStack(spacing: 8) {
+                    ForEach(warnings, id: \.self) { warning in
+                        Label {
+                            Text(warning)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundColor(guidanceColors.warning)
+                        }
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(guidanceColors.warning.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(Color(.systemGroupedBackground))
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button(action: submitTapped) {
+                Text(LocalizedString("Calibrate", comment: "Button title to send the calibration"))
+                    .actionButtonStyle(canSend ? .primary : .deactivated)
+            }
+            .disabled(!canSend)
+            .padding()
+            .background(Color(.systemBackground))
+        }
+        .onAppear {
+            fieldFocused = true
+            // Reaching this page counts as having read the advice.
+            cgmManager.markCalibrationAdviceSeen()
         }
         .alert(
-            Text(LocalizedString("Large calibration change", comment: "Calibration deviation warning title")),
+            LocalizedString("Large Difference", comment: "Title of the alert for a calibration far from the sensor reading"),
             isPresented: $showingDeviationWarning
         ) {
-            Button(role: .cancel, action: {}) {
-                Text(LocalizedString("Cancel", comment: "Cancel button"))
-            }
-            Button(action: submit) {
-                Text(LocalizedString("Send Anyway", comment: "Confirm calibration despite large deviation"))
-            }
+            Button(LocalizedString("Cancel", comment: "Cancel button"), role: .cancel) {}
+            Button(LocalizedString("Calibrate Anyway", comment: "Button title to send a calibration despite the large difference"), action: submit)
         } message: {
             Text(String(
                 format: LocalizedString("This is %1$@ away from the current sensor reading. A change this large can make the sensor less accurate. Try to keep each calibration within %2$@ of the sensor reading.", comment: "Calibration deviation warning (1: deviation with unit, 2: recommended maximum with unit)"),
@@ -314,10 +487,31 @@ struct G6CalibrationView: View {
                 formatted(mgdl: Self.largeDeviationWarningMgDL)
             ))
         }
+        .navigationBarTitle(Text(LocalizedString("Meter Value", comment: "Navigation title of the calibration entry page")), displayMode: .inline)
     }
 
-    /// Range first, then a confirmation for a large jump from the current
-    /// reading: big corrections can teach the sensor the wrong thing.
+    private var canSend: Bool {
+        !entry.isEmpty && viewModel.readiness.allowsSending
+    }
+
+    /// Reasons now is a bad moment to calibrate. A changing trend or a stale reading also blocks Calibrate.
+    private var warnings: [String] {
+        var warnings: [String] = []
+        switch viewModel.readiness {
+        case .ready, .requestedWithoutReading:
+            break
+        case .noFreshReading:
+            warnings.append(LocalizedString("There is no recent sensor reading. Wait for the next reading.", comment: "Calibration entry warning: no recent reading"))
+        case .notFlat:
+            warnings.append(LocalizedString("Your glucose is changing now. Wait until the trend is flat.", comment: "Calibration entry warning: trend is not flat"))
+        }
+        if let start = cgmManager.state.sensorStartDate, Date().timeIntervalSince(start) < .hours(24) {
+            warnings.append(LocalizedString("This sensor is less than one day old. Its readings may still settle.", comment: "Calibration entry warning: sensor in its first day"))
+        }
+        return warnings
+    }
+
+    /// Range first, then a confirmation for a large jump from the current reading.
     private func submitTapped() {
         guard viewModel.readiness(at: Date()).allowsSending, let valueMgDL = validatedEntryMgDL() else {
             return
@@ -331,8 +525,7 @@ struct G6CalibrationView: View {
         send(valueMgDL)
     }
 
-    /// Send Anyway: the gate is checked again, since the alert may have sat
-    /// open while the reading went stale or started moving.
+    /// Calibrate Anyway checks the gate again: the alert may have stayed open while the reading went stale.
     private func submit() {
         guard viewModel.readiness(at: Date()).allowsSending, let valueMgDL = validatedEntryMgDL() else {
             return
@@ -345,12 +538,11 @@ struct G6CalibrationView: View {
             validationMessage = LocalizedString("Enter a number.", comment: "Validation message for non-numeric calibration entry")
             return nil
         }
-
         guard (Self.minimumMgDL...Self.maximumMgDL).contains(valueMgDL) else {
             validationMessage = String(
                 format: LocalizedString("Calibrations must be between %1$@ and %2$@. If your meter reads outside that range, do not calibrate. Treat the value and follow the instructions of your care team.", comment: "Validation message for out-of-range calibration (1: minimum with unit, 2: maximum with unit)"),
-                displayGlucosePreference.format(quantity(fromMgDL: Self.minimumMgDL)),
-                displayGlucosePreference.format(quantity(fromMgDL: Self.maximumMgDL))
+                formatted(mgdl: Self.minimumMgDL),
+                formatted(mgdl: Self.maximumMgDL)
             )
             return nil
         }
@@ -358,11 +550,9 @@ struct G6CalibrationView: View {
     }
 
     private func send(_ valueMgDL: Double) {
-        // Flagged so a calibration that never lands is reported rather than
-        // silently lost. It is never retried: it only means anything next to
-        // the fingerstick it came from.
+        // Flagged so a calibration that never lands is reported. It is never retried.
         cgmManager.enqueue(.calibrateSensor(toMgDL: valueMgDL, at: Date()), notifyIfUndelivered: true)
-        didSubmit()
+        didFinish()
     }
 }
 

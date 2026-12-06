@@ -59,7 +59,7 @@ final class G6CalibrationViewModel: ObservableObject, G6CGMManagerObserver {
     /// does not flicker the gate.
     static let readingFreshnessInterval: TimeInterval = .minutes(5.5)
 
-    /// Why calibration is or is not currently possible.
+    /// Whether now is a good moment to calibrate. It only drives warnings.
     enum Readiness {
         case ready
         /// The transmitter asks for a calibration and has no usable reading
@@ -67,10 +67,6 @@ final class G6CalibrationViewModel: ObservableObject, G6CGMManagerObserver {
         case requestedWithoutReading
         case noFreshReading
         case notFlat
-
-        var allowsSending: Bool {
-            self == .ready || self == .requestedWithoutReading
-        }
     }
 
     var freshReading: G6StoredReading? {
@@ -490,11 +486,12 @@ struct G6CalibrationEntryView: View {
         .navigationBarTitle(Text(LocalizedString("Meter Value", comment: "Navigation title of the calibration entry page")), displayMode: .inline)
     }
 
+    /// As in G7SensorKit, the warnings advise but do not block. A tap shows why a value is out of range.
     private var canSend: Bool {
-        !entry.isEmpty && viewModel.readiness.allowsSending
+        !entry.isEmpty
     }
 
-    /// Reasons now is a bad moment to calibrate. A changing trend or a stale reading also blocks Calibrate.
+    /// Reasons now is a bad moment to calibrate.
     private var warnings: [String] {
         var warnings: [String] = []
         switch viewModel.readiness {
@@ -513,7 +510,7 @@ struct G6CalibrationEntryView: View {
 
     /// Range first, then a confirmation for a large jump from the current reading.
     private func submitTapped() {
-        guard viewModel.readiness(at: Date()).allowsSending, let valueMgDL = validatedEntryMgDL() else {
+        guard let valueMgDL = validatedEntryMgDL() else {
             return
         }
         if let current = viewModel.freshReading(at: Date())?.glucoseMgDL,
@@ -525,9 +522,8 @@ struct G6CalibrationEntryView: View {
         send(valueMgDL)
     }
 
-    /// Calibrate Anyway checks the gate again: the alert may have stayed open while the reading went stale.
     private func submit() {
-        guard viewModel.readiness(at: Date()).allowsSending, let valueMgDL = validatedEntryMgDL() else {
+        guard let valueMgDL = validatedEntryMgDL() else {
             return
         }
         send(valueMgDL)

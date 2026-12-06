@@ -26,18 +26,18 @@ enum G6CalibrationSteps {
         return [
             G6ApplyStep(
                 title: title(1), section: section, assetName: "G6CalibrateStep1",
-                body: LocalizedString("Wash and dry your hands with soap and water — not a gel cleaner.", comment: "Calibration step 1 body"),
-                note: LocalizedString("Poorly washed hands are behind most inaccurate meter readings, and an inaccurate reading teaches the sensor the wrong thing.", comment: "Calibration step 1 note")
+                body: LocalizedString("Wash and dry your hands with soap and water. Do not use a hand gel.", comment: "Calibration step 1 body"),
+                note: LocalizedString("Most inaccurate meter readings come from hands that are not clean. An inaccurate reading teaches the sensor a wrong value.", comment: "Calibration step 1 note")
             ),
             G6ApplyStep(
                 title: title(2), section: section, assetName: "G6CalibrateStep2",
                 body: LocalizedString("Take a blood sample from your fingertip and measure it with your meter.", comment: "Calibration step 2 body"),
-                note: LocalizedString("Use a fingertip only — samples from other sites are less accurate. Use the same meter throughout a sensor session, and check that your strips are in date.", comment: "Calibration step 2 note")
+                note: LocalizedString("Use a fingertip only. Samples from other sites are less accurate. Use the same meter for the full sensor session. Check that your test strips are not past their expiry date.", comment: "Calibration step 2 note")
             ),
             G6ApplyStep(
                 title: title(3), section: section, assetName: "",
                 body: LocalizedString("Enter the exact value your meter showed, within 5 minutes of the fingerstick.", comment: "Calibration step 3 body"),
-                note: LocalizedString("Do not round the number or reuse an older reading. If more than 5 minutes have passed, measure again.", comment: "Calibration step 3 note")
+                note: LocalizedString("Do not round the number. Do not use an older reading again. If more than 5 minutes passed, measure again.", comment: "Calibration step 3 note")
             )
         ]
     }

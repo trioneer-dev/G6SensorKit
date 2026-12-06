@@ -203,7 +203,7 @@ struct G6CalibrationView: View {
                     Text(LocalizedString("Enter a fingerstick value", comment: "Calibration screen heading"))
                         .font(.title2.bold())
 
-                    Text(LocalizedString("Use a fresh fingerstick reading from your meter, taken just now. Wash and dry your hands first — a value from unwashed fingers can be badly wrong and will teach the sensor the wrong thing.", comment: "Calibration instructions"))
+                    Text(LocalizedString("Use a fingerstick reading from your meter that you take now. Wash and dry your hands first. A value from unwashed fingers can be very wrong, and it teaches the sensor a wrong value.", comment: "Calibration instructions"))
 
                     Button {
                         showingGuide = true
@@ -253,7 +253,7 @@ struct G6CalibrationView: View {
                         symbolName: "clock.fill",
                         tint: .blue,
                         title: LocalizedString("It may take a few minutes", comment: "Calibration callout title"),
-                        body: LocalizedString("The calibration is sent the next time your transmitter connects, which can be up to 5 minutes away. The transmitter may accept it, ask for a second value, or reject it — this screen's status will tell you which.", comment: "Calibration callout body about delivery timing")
+                        body: LocalizedString("The app sends the calibration when your transmitter connects again. This can take up to 5 minutes. The transmitter may accept it, ask for a second value, or reject it. The status on this screen shows the result.", comment: "Calibration callout body about delivery timing")
                     )
 
                     switch viewModel.readiness {
@@ -264,21 +264,21 @@ struct G6CalibrationView: View {
                             symbolName: "drop.fill",
                             tint: .blue,
                             title: LocalizedString("Your transmitter is asking for a calibration", comment: "Calibration requested without a sensor reading: title"),
-                            body: LocalizedString("There is no sensor reading to compare against yet, so your fingerstick is sent as entered.", comment: "Calibration requested without a sensor reading: explanation")
+                            body: LocalizedString("There is no sensor reading for comparison yet, so the app sends your fingerstick value as you entered it.", comment: "Calibration requested without a sensor reading: explanation")
                         )
                     case .noFreshReading:
                         G6CalloutBox(
                             symbolName: "exclamationmark.triangle.fill",
                             tint: .orange,
                             title: LocalizedString("No recent sensor reading", comment: "Calibration unavailable: title"),
-                            body: LocalizedString("Calibrating compares your fingerstick to what the sensor reads right now, so it needs a recent reading. Wait for the next reading, then calibrate.", comment: "Calibration unavailable: explanation")
+                            body: LocalizedString("A calibration compares your fingerstick with the current sensor reading, so it needs a recent reading. Wait for the next reading. Then calibrate.", comment: "Calibration unavailable: explanation")
                         )
                     case .notFlat:
                         G6CalloutBox(
                             symbolName: "exclamationmark.triangle.fill",
                             tint: .orange,
                             title: LocalizedString("Glucose is changing", comment: "Calibration unavailable while trend is not flat: title"),
-                            body: LocalizedString("Calibrating compares your fingerstick to the current reading, which only works when your glucose is steady. Wait for a flat trend arrow (→), then calibrate.", comment: "Calibration unavailable while trend is not flat: explanation")
+                            body: LocalizedString("A calibration compares your fingerstick with the current reading. This only works when your glucose is steady. Wait for a flat trend arrow (→). Then calibrate.", comment: "Calibration unavailable while trend is not flat: explanation")
                         )
                     }
 
@@ -309,7 +309,7 @@ struct G6CalibrationView: View {
             }
         } message: {
             Text(String(
-                format: LocalizedString("This is %1$@ away from the current sensor reading. A change this large can be bad for sensor accuracy; try to limit each calibration to at most %2$@ at a time.", comment: "Calibration deviation warning (1: deviation with unit, 2: recommended maximum with unit)"),
+                format: LocalizedString("This is %1$@ away from the current sensor reading. A change this large can make the sensor less accurate. Try to keep each calibration within %2$@ of the sensor reading.", comment: "Calibration deviation warning (1: deviation with unit, 2: recommended maximum with unit)"),
                 formatted(mgdl: warnedDeviationMgDL),
                 formatted(mgdl: Self.largeDeviationWarningMgDL)
             ))
@@ -348,7 +348,7 @@ struct G6CalibrationView: View {
 
         guard (Self.minimumMgDL...Self.maximumMgDL).contains(valueMgDL) else {
             validationMessage = String(
-                format: LocalizedString("Calibrations must be between %1$@ and %2$@. If your meter reads outside that range, treat it and follow your care team's guidance instead of calibrating.", comment: "Validation message for out-of-range calibration (1: minimum with unit, 2: maximum with unit)"),
+                format: LocalizedString("Calibrations must be between %1$@ and %2$@. If your meter reads outside that range, do not calibrate. Treat the value and follow the instructions of your care team.", comment: "Validation message for out-of-range calibration (1: minimum with unit, 2: maximum with unit)"),
                 displayGlucosePreference.format(quantity(fromMgDL: Self.minimumMgDL)),
                 displayGlucosePreference.format(quantity(fromMgDL: Self.maximumMgDL))
             )
@@ -406,8 +406,8 @@ struct G6TransmitterDetailsView: View {
                     Button(LocalizedString("Continue", comment: "Confirm pairing a new transmitter"), action: onPairNewTransmitter)
                 } message: {
                     Text(cgmManager.state.sensorStartDate != nil
-                         ? LocalizedString("Your current sensor session will end. A session lives on the transmitter, so it cannot move to a new one — you will start a fresh session after pairing, and can reuse the sensor you are wearing. Stop the sensor first if your old transmitter is still attached and you want it stopped cleanly. Your other settings are kept.", comment: "Confirmation message for pairing a new transmitter while a session is running")
-                         : LocalizedString("You will enter the new transmitter's ID and can then start a sensor session on it. Your other settings are kept.", comment: "Confirmation message for pairing a new transmitter with no session running"))
+                         ? LocalizedString("Your current sensor session will end. The session is on the transmitter, so it cannot move to a new transmitter. After pairing, you start a new session. You can continue with the sensor that you wear now. If your old transmitter is still attached and you want a clean stop, stop the sensor first. Your other settings stay the same.", comment: "Confirmation message for pairing a new transmitter while a session is running")
+                         : LocalizedString("You enter the ID of the new transmitter. Then you can start a sensor session on it. Your other settings stay the same.", comment: "Confirmation message for pairing a new transmitter with no session running"))
                 }
             }
 
@@ -434,7 +434,7 @@ struct G6TransmitterDetailsView: View {
                         setPassiveModeEnabled(false)
                     }
                 } message: {
-                    Text(LocalizedString("Close the Dexcom app and turn off its Bluetooth access, or delete it, before switching. Only one app on this phone can talk to the transmitter; if the Dexcom app is still connected, the two will interfere and readings can be lost.", comment: "Warning shown before turning passive mode off"))
+                    Text(LocalizedString("Before you switch, close the Dexcom app and turn off its Bluetooth access, or delete the app. Only one app on this phone can communicate with the transmitter. If the Dexcom app is still connected, the two apps interfere and you can lose readings.", comment: "Warning shown before turning passive mode off"))
                 }
 
                 if !passiveModeEnabled {
@@ -472,10 +472,10 @@ struct G6TransmitterDetailsView: View {
                 Text(LocalizedString("Connection", comment: "Transmitter details section header for connection mode"))
             } footer: {
                 if passiveModeEnabled {
-                    Text(LocalizedString("Passive mode listens to the Dexcom G6 or ONE app on this phone, which must be installed and running a sensor session with this transmitter. Start, stop and calibrate from the Dexcom app.", comment: "Footer explaining passive mode"))
+                    Text(LocalizedString("Passive mode listens to the Dexcom G6 or ONE app on this phone. That app must be installed and must run a sensor session with this transmitter. Start, stop and calibrate in the Dexcom app.", comment: "Footer explaining passive mode"))
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(LocalizedString("Direct mode talks to the transmitter itself, which allows starting, stopping and calibrating sessions here. The Dexcom app must not be connected to this transmitter while direct mode is on.", comment: "Footer explaining direct mode"))
+                        Text(LocalizedString("Direct mode communicates with the transmitter directly. You can start, stop and calibrate sessions here. While direct mode is on, the Dexcom app must not be connected to this transmitter.", comment: "Footer explaining direct mode"))
                         Text(slotFooter(transmitterSlot))
                     }
                 }
@@ -516,9 +516,9 @@ struct G6TransmitterDetailsView: View {
                 Text(LocalizedString("Lifetime", comment: "Transmitter details section header for lifetime"))
             } footer: {
                 if cgmManager.state.isTransmitterExpired {
-                    Text(LocalizedString("This transmitter is past the end of its life. It still reports readings for a running session, but cannot start a new sensor.", comment: "Footer shown when the transmitter has expired"))
+                    Text(LocalizedString("This transmitter is past the end of its life. It still sends readings for a running session, but it cannot start a new sensor.", comment: "Footer shown when the transmitter has expired"))
                 } else if cgmManager.state.isAnubis {
-                    Text(LocalizedString("This transmitter reports an extended 180-day lifetime, which means it has been modified. Warm-up is shorter and you can choose how long sessions run.", comment: "Footer explaining Anubis detection"))
+                    Text(LocalizedString("This transmitter reports an extended lifetime of 180 days, so it is a modified transmitter. Warmup is shorter, and you can select the session length.", comment: "Footer explaining Anubis detection"))
                 }
             }
 
@@ -556,9 +556,9 @@ struct G6TransmitterDetailsView: View {
         case .phoneApp:
             return LocalizedString("This app uses the same Bluetooth channel as the Dexcom app. Change it only if another device, such as a watch, needs this channel.", comment: "Footer for the phone app Bluetooth slot")
         case .receiverOrPump:
-            return LocalizedString("This app uses the channel normally kept for a Dexcom receiver or a pump, which leaves the phone app channel free for another device.", comment: "Footer for the receiver or pump Bluetooth slot")
+            return LocalizedString("This app uses the channel that is usually for a Dexcom receiver or pump. The phone app channel stays free for another device.", comment: "Footer for the receiver or pump Bluetooth slot")
         case .anubisExtra:
-            return LocalizedString("This app uses the extra channel only Anubis transmitters have, which leaves the other two free for other devices.", comment: "Footer for the Anubis extra Bluetooth slot")
+            return LocalizedString("This app uses the extra channel of Anubis transmitters. The other two channels stay free for other devices.", comment: "Footer for the Anubis extra Bluetooth slot")
         }
     }
 
@@ -574,9 +574,9 @@ struct G6TransmitterDetailsView: View {
     private func slotWarning(_ slot: TransmitterSlot) -> String {
         switch slot {
         case .phoneApp, .receiverOrPump:
-            return LocalizedString("A Dexcom receiver, or a pump that gets glucose from this transmitter, uses this channel. If you have one, it will lose its connection and stop getting readings. Choose this only if no receiver or pump uses this transmitter. The change applies the next time this app connects.", comment: "Warning before switching to the receiver or pump Bluetooth slot")
+            return LocalizedString("A Dexcom receiver, or a pump that gets glucose from this transmitter, uses this channel. If you have such a device, it loses its connection and gets no readings. Select this only if no receiver or pump uses this transmitter. The change applies at the next connection of this app.", comment: "Warning before switching to the receiver or pump Bluetooth slot")
         case .anubisExtra:
-            return LocalizedString("Only Anubis transmitters have this channel, and support for it is still being tested. If readings stop, switch back to Phone App. The change applies the next time this app connects.", comment: "Warning before switching to the Anubis extra Bluetooth slot")
+            return LocalizedString("Only Anubis transmitters have this channel. This channel is still in test. If readings stop, change back to Phone App. The change applies at the next connection of this app.", comment: "Warning before switching to the Anubis extra Bluetooth slot")
         }
     }
 
@@ -627,11 +627,11 @@ struct G6BatteryDetailsView: View {
                     Text(LocalizedString("Battery", comment: "Transmitter details section header for battery"))
                 } footer: {
                     if battery.isVeryLow {
-                        Text(LocalizedString("Voltage B is very low. This transmitter may stop sending readings at any time, even during a session. Replace it as soon as you can.", comment: "Footer shown when battery B is very low"))
+                        Text(LocalizedString("Voltage B is very low. This transmitter may stop sending readings at any time, also during a session. Replace it as soon as possible.", comment: "Footer shown when battery B is very low"))
                     } else if battery.isLow {
-                        Text(LocalizedString("Voltage B is getting low. The transmitter should finish the sensor you are wearing, but order a replacement now.", comment: "Footer shown when battery B is low"))
+                        Text(LocalizedString("Voltage B is getting low. The transmitter should last until the end of your current sensor. Order a new transmitter now.", comment: "Footer shown when battery B is low"))
                     } else {
-                        Text(LocalizedString("Battery B is the cell that runs down first and determines whether the transmitter can finish a session.", comment: "Footer explaining what battery B means"))
+                        Text(LocalizedString("Battery B discharges first. It controls whether the transmitter can complete a session.", comment: "Footer explaining what battery B means"))
                     }
                 }
             }
@@ -735,12 +735,12 @@ struct G6SensorLifeSettingsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if let end = endDate(for: days) {
                         Text(String(
-                            format: LocalizedString("This also changes the sensor you are wearing now. With %1$@ it ends on %2$@.", comment: "Session length footer while a session runs (1: length in days, 2: end date)"),
+                            format: LocalizedString("This also changes your current sensor. With %1$@, it ends on %2$@.", comment: "Session length footer while a session runs (1: length in days, 2: end date)"),
                             daysText(days),
                             end.formatted(date: .abbreviated, time: .shortened)
                         ))
                     }
-                    Text(LocalizedString("Modified transmitters can keep a sensor running past the standard 10 days. This setting only changes when this app treats the session as finished; it does not change the sensor's accuracy. Sensor readings can drift the longer a sensor is worn, so check against a fingerstick meter if a reading does not match how you feel.", comment: "Footer explaining extended session length and its accuracy caveat"))
+                    Text(LocalizedString("Modified transmitters can keep a sensor running after the standard 10 days. This setting only changes when this app ends the session. It does not change the accuracy of the sensor. Sensor readings can drift when you wear a sensor longer. If a reading does not match how you feel, compare it with a fingerstick meter.", comment: "Footer explaining extended session length and its accuracy caveat"))
                 }
             }
 
@@ -764,7 +764,7 @@ struct G6SensorLifeSettingsView: View {
         } message: {
             if let end = endDate(for: days) {
                 Text(String(
-                    format: LocalizedString("With %1$@, the sensor you are wearing ended on %2$@. It will show as expired and its expiry alerts go off right away.", comment: "Confirmation message when a shorter session length ends the current sensor (1: length in days, 2: end date)"),
+                    format: LocalizedString("With %1$@, your current sensor ended on %2$@. The app shows it as expired and sends its expiry alerts immediately.", comment: "Confirmation message when a shorter session length ends the current sensor (1: length in days, 2: end date)"),
                     daysText(days),
                     end.formatted(date: .abbreviated, time: .shortened)
                 ))

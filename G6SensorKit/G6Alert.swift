@@ -105,27 +105,27 @@ enum G6Alert: String, CaseIterable {
         case .sensorExpiringImminently:
             return LocalizedString("Your sensor session ends in about 2 hours. Change your sensor soon to avoid a gap in readings.", comment: "Alert body for sensor expiring soon")
         case .sensorExpired:
-            return LocalizedString("Your sensor session has ended and no new readings will arrive. Start a new sensor when you are ready.", comment: "Alert body for expired sensor")
+            return LocalizedString("Your sensor session ended. No new readings will arrive. Start a new sensor when you are ready.", comment: "Alert body for expired sensor")
         case .sensorFailed:
-            return LocalizedString("Your sensor stopped working and is not sending readings. Remove it and start a new sensor. Check your glucose with a fingerstick meter in the meantime.", comment: "Alert body for failed sensor")
+            return LocalizedString("Your sensor stopped working and does not send readings. Remove it and start a new sensor. Until then, measure your glucose with a fingerstick meter.", comment: "Alert body for failed sensor")
         case .signalLoss:
-            return LocalizedString("No readings have arrived for 20 minutes. Keep your phone near your transmitter. If this continues, check your glucose with a fingerstick meter.", comment: "Alert body for signal loss")
+            return LocalizedString("No readings arrived in the last 20 minutes. Keep your phone near your transmitter. If this continues, measure your glucose with a fingerstick meter.", comment: "Alert body for signal loss")
         case .calibrationNeeded:
             return LocalizedString("Your transmitter is asking for a fingerstick calibration to keep readings accurate.", comment: "Alert body for calibration request")
         case .transmitterExpiringSoon:
-            return LocalizedString("Your transmitter reaches the end of its life soon. Once it does, your current sensor keeps running but you will not be able to start a new one. Order a replacement now.", comment: "Alert body for a transmitter nearing end of life")
+            return LocalizedString("Your transmitter reaches the end of its life soon. After that, your current sensor continues to run, but you cannot start a new sensor. Order a new transmitter now.", comment: "Alert body for a transmitter nearing end of life")
         case .transmitterExpired:
-            return LocalizedString("Your transmitter has reached the end of its life. It cannot start a new sensor session. You need a new transmitter to keep using this app for glucose readings.", comment: "Alert body for an expired transmitter")
+            return LocalizedString("Your transmitter is at the end of its life. It cannot start a new sensor session. To get glucose readings in this app, you need a new transmitter.", comment: "Alert body for an expired transmitter")
         case .transmitterBatteryLow:
-            return LocalizedString("Your transmitter's battery is getting low. It should finish the sensor you are wearing, but order a replacement transmitter now so you are not caught out.", comment: "Alert body for a low transmitter battery")
+            return LocalizedString("Your transmitter battery is getting low. It should last until the end of your current sensor. Order a new transmitter now, so that you are ready.", comment: "Alert body for a low transmitter battery")
         case .transmitterBatteryVeryLow:
-            return LocalizedString("Your transmitter's battery is very low and it may stop sending readings at any time, even mid-session. Replace the transmitter as soon as you can, and check your glucose with a fingerstick meter if readings stop.", comment: "Alert body for a very low transmitter battery")
+            return LocalizedString("Your transmitter battery is very low. It may stop sending readings at any time, also during a session. Replace the transmitter as soon as possible. If readings stop, measure your glucose with a fingerstick meter.", comment: "Alert body for a very low transmitter battery")
         case .lastSessionForTransmitter:
             return LocalizedString("Your transmitter does not have enough life left for another full sensor session after this one. Have a replacement transmitter ready before this sensor ends.", comment: "Alert body when a transmitter cannot fit another full session")
         case .commandDelayed:
-            return LocalizedString("A request is still waiting for your transmitter. It is sent as soon as the transmitter connects. Keep your phone close to the transmitter; if its battery is low, it may not connect.", comment: "Alert body when a queued command has waited several connection cycles")
+            return LocalizedString("A request is still in the queue for your transmitter. The app sends it when the transmitter connects. Keep your phone near the transmitter. If the transmitter battery is low, the transmitter may not connect.", comment: "Alert body when a queued command has waited several connection cycles")
         case .commandFailed:
-            return LocalizedString("A request could not be sent to your transmitter and will not be retried. Open the CGM settings and try again.", comment: "Alert body when a command failed to send")
+            return LocalizedString("The app could not send a request to your transmitter and will not try again. Open the CGM settings and try again.", comment: "Alert body when a command failed to send")
         }
     }
 
@@ -139,9 +139,9 @@ enum G6Alert: String, CaseIterable {
         case .commandDelayed:
             switch delayed {
             case .stopSensor?:
-                return LocalizedString("Your sensor session has not stopped yet: the request is still waiting for your transmitter and is sent as soon as it connects. Keep your phone close to the transmitter; if its battery is low, it may not connect.", comment: "Alert body when a session stop has waited several connection cycles")
+                return LocalizedString("Your sensor session is still running. The stop request is still in the queue for your transmitter. The app sends it when the transmitter connects. Keep your phone near the transmitter. If the transmitter battery is low, the transmitter may not connect.", comment: "Alert body when a session stop has waited several connection cycles")
             case .startSensor?:
-                return LocalizedString("Your new sensor session has not started yet: the request is still waiting for your transmitter and is sent as soon as it connects. Keep your phone close to the transmitter; if its battery is low, it may not connect.", comment: "Alert body when a session start has waited several connection cycles")
+                return LocalizedString("Your new sensor session is not running yet. The start request is still in the queue for your transmitter. The app sends it when the transmitter connects. Keep your phone near the transmitter. If the transmitter battery is low, the transmitter may not connect.", comment: "Alert body when a session start has waited several connection cycles")
             default:
                 return body
             }
@@ -156,11 +156,11 @@ enum G6Alert: String, CaseIterable {
     private static func failedBody(for command: Command) -> String? {
         switch command {
         case .stopSensor:
-            return LocalizedString("Your sensor session was not stopped: the request could not be sent to your transmitter and will not be retried. Open the CGM settings and stop the session again, with your phone close to the transmitter.", comment: "Alert body when a session stop failed to send")
+            return LocalizedString("Your sensor session did not stop. The app could not send the stop request to your transmitter and will not try again. Open the CGM settings and stop the session again. Keep your phone near the transmitter.", comment: "Alert body when a session stop failed to send")
         case .startSensor:
-            return LocalizedString("Your new sensor session was not started: the request could not be sent to your transmitter and will not be retried. Open the CGM settings and start the sensor again, with your phone close to the transmitter.", comment: "Alert body when a session start failed to send")
+            return LocalizedString("Your new sensor session did not start. The app could not send the start request to your transmitter and will not try again. Open the CGM settings and start the sensor again. Keep your phone near the transmitter.", comment: "Alert body when a session start failed to send")
         case .calibrateSensor:
-            return LocalizedString("Your calibration was not applied: it could not be sent to your transmitter in time and will not be retried. If you still want to calibrate, take a new fingerstick and enter it.", comment: "Alert body when a calibration failed to send or expired unsent")
+            return LocalizedString("The transmitter did not use your calibration. The app could not send it to your transmitter in time and will not try again. If you still want to calibrate, do a new fingerstick test and enter the value.", comment: "Alert body when a calibration failed to send or expired unsent")
         case .resetTransmitter:
             return nil
         }

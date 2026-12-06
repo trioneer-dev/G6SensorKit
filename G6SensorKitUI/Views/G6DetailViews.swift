@@ -3,6 +3,7 @@
 //  G6SensorKitUI
 //
 //  Copyright © 2026 Nightscout Foundation. MIT License.
+//  Portions Copyright © 2022-2026 LoopKit Authors (G7SensorKit). MIT License.
 //
 //  Calibration entry, transmitter and battery details, and Anubis
 //  session-length settings.

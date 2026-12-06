@@ -137,7 +137,7 @@ public struct G6CGMManagerState: RawRepresentable {
 
     /// Headline battery level for the settings row.
     public enum BatteryLevel {
-        case unknown, high, low, veryLow
+        case unknown, normal, low, veryLow
     }
 
     public var batteryLevel: BatteryLevel {
@@ -150,7 +150,7 @@ public struct G6CGMManagerState: RawRepresentable {
         if battery.isLow {
             return .low
         }
-        return .high
+        return .normal
     }
 
     public init(

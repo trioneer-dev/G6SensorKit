@@ -233,12 +233,12 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         case .stopSensor:
             return (
                 LocalizedString("Stop Not Sent", comment: "Title shown when a session stop failed to send"),
-                LocalizedString("The stop could not be sent to the transmitter, so the session is still running. Stop it again with your phone close to the transmitter.", comment: "Shown when a session stop failed to send")
+                LocalizedString("The app could not send the stop to the transmitter. The session continues. Keep your phone near the transmitter and stop the session again.", comment: "Shown when a session stop failed to send")
             )
         case .calibrateSensor:
             return (
                 LocalizedString("Calibration Not Sent", comment: "Title shown when a calibration failed to send"),
-                LocalizedString("Your last calibration could not be sent to the transmitter and was not applied. To calibrate, take a new fingerstick and enter it.", comment: "Shown when a calibration failed to send or expired unsent")
+                LocalizedString("The app could not send your last calibration to the transmitter. The transmitter did not use it. To calibrate, do a new fingerstick test and enter the value.", comment: "Shown when a calibration failed to send or expired unsent")
             )
         case .startSensor, .resetTransmitter:
             return nil
@@ -347,8 +347,8 @@ struct G6SettingsView: View {
         case .expired, .failed:
             HStack {
                 Text(viewModel.phase == .failed
-                     ? LocalizedString("Sensor failed!", comment: "Lifecycle row after a sensor failure")
-                     : LocalizedString("Sensor expired!", comment: "Lifecycle row once the session is over"))
+                     ? LocalizedString("Sensor failed.", comment: "Lifecycle row after a sensor failure")
+                     : LocalizedString("Sensor expired.", comment: "Lifecycle row once the session is over"))
                     .foregroundColor(guidanceColors.critical)
                 Spacer()
             }
@@ -528,57 +528,57 @@ struct G6SettingsView: View {
                 color: .secondary,
                 title: LocalizedString("No Sensor", comment: "Status title when no session runs"),
                 message: viewModel.state.passiveModeEnabled
-                    ? LocalizedString("Start a sensor in the Dexcom app to receive glucose readings.", comment: "Status message without a session in passive mode")
-                    : LocalizedString("Start a new sensor to receive glucose readings.", comment: "Status message without a session")
+                    ? LocalizedString("Start a sensor in the Dexcom app to get glucose readings.", comment: "Status message without a session in passive mode")
+                    : LocalizedString("Start a new sensor to get glucose readings.", comment: "Status message without a session")
             )
         case .warmup:
             return Status(
                 icon: "hourglass",
                 color: .secondary,
                 title: LocalizedString("Warming Up", comment: "Status title during warm-up"),
-                message: String(format: LocalizedString("Your sensor is warming up. You will not receive alerts, alarms, or glucose readings during the %@ warmup.", comment: "Status message during warmup (1: warmup duration, e.g. 2-hour)"), warmupDurationText)
+                message: String(format: LocalizedString("Your sensor is warming up. During the %@ warmup, you get no alerts, alarms or glucose readings.", comment: "Status message during warmup (1: warmup duration, e.g. 2-hour)"), warmupDurationText)
             )
         case .active:
             return Status(
                 icon: "checkmark.circle.fill",
                 color: .green,
                 title: LocalizedString("Sensor OK", comment: "Status title during a normal session"),
-                message: LocalizedString("Your sensor is functioning normally.", comment: "Status message during a normal session")
+                message: LocalizedString("Your sensor works normally.", comment: "Status message during a normal session")
             )
         case .expiringSoon:
             return Status(
                 icon: "clock.badge.exclamationmark",
                 color: guidanceColors.warning,
                 title: LocalizedString("Sensor Ending Soon", comment: "Status title in the last 24 hours of a session"),
-                message: LocalizedString("Your sensor session ends within 24 hours. Have a new sensor ready.", comment: "Status message in the last 24 hours of a session")
+                message: LocalizedString("Your sensor session ends in less than 24 hours. Prepare a new sensor.", comment: "Status message in the last 24 hours of a session")
             )
         case .signalLoss:
             return Status(
                 icon: "antenna.radiowaves.left.and.right.slash",
                 color: guidanceColors.warning,
                 title: LocalizedString("Signal Lost", comment: "Status title after signal loss"),
-                message: LocalizedString("No readings for more than 20 minutes. Keep your phone close to the transmitter.", comment: "Status message after signal loss")
+                message: LocalizedString("No readings for more than 20 minutes. Keep your phone near the transmitter.", comment: "Status message after signal loss")
             )
         case .expired:
             return Status(
                 icon: "exclamationmark.triangle.fill",
                 color: guidanceColors.critical,
                 title: LocalizedString("Sensor Expired", comment: "Status title once the session is over"),
-                message: LocalizedString("Replace your sensor now. You will not receive glucose readings until you do.", comment: "Status message once the session is over")
+                message: LocalizedString("Replace your sensor now. You get no glucose readings until you replace it.", comment: "Status message once the session is over")
             )
         case .failed:
             return Status(
                 icon: "exclamationmark.triangle.fill",
                 color: guidanceColors.critical,
                 title: LocalizedString("Sensor Failed", comment: "Status title after a sensor failure"),
-                message: LocalizedString("Your sensor has stopped working. Remove it and replace it now; you will not receive glucose readings until you do.", comment: "Status message after a sensor failure")
+                message: LocalizedString("Your sensor stopped working. Remove it and replace it now. You get no glucose readings until you replace it.", comment: "Status message after a sensor failure")
             )
         case .transmitterExpired:
             return Status(
                 icon: "exclamationmark.triangle.fill",
                 color: guidanceColors.critical,
                 title: LocalizedString("Transmitter Expired", comment: "Status title when the transmitter is past its life"),
-                message: LocalizedString("This transmitter has reached the end of its life and cannot start a new sensor. Pair a new transmitter under Transmitter Details.", comment: "Status message when the transmitter is past its life")
+                message: LocalizedString("This transmitter is at the end of its life. It cannot start a new sensor. To pair a new transmitter, go to Transmitter Details.", comment: "Status message when the transmitter is past its life")
             )
         }
     }
@@ -609,7 +609,7 @@ struct G6SettingsView: View {
     @ViewBuilder
     private var notices: some View {
         if viewModel.isSessionStartPending {
-            pending(LocalizedString("Sensor start queued — it is sent the next time the transmitter connects, which can take up to 5 minutes.", comment: "Shown while a session start is waiting for the next connection"))
+            pending(LocalizedString("The sensor start is in the queue. The app sends it when the transmitter connects again. This can take up to 5 minutes.", comment: "Shown while a session start is waiting for the next connection"))
         }
 
         if let stop = viewModel.pendingSessionStop {
@@ -619,11 +619,11 @@ struct G6SettingsView: View {
                 if stop.isDelayed(now: context.date) {
                     warning(
                         title: LocalizedString("Stop Not Sent Yet", comment: "Title shown while a session stop has waited several connection cycles"),
-                        message: LocalizedString("The stop is still waiting for the transmitter, so the session is still running. It is sent as soon as the transmitter connects. Keep your phone close to the transmitter; if its battery is low, it may not connect.", comment: "Shown while a session stop has waited several connection cycles"),
+                        message: LocalizedString("The stop is still in the queue, so the session continues. The app sends the stop when the transmitter connects. Keep your phone near the transmitter. If the transmitter battery is low, the transmitter may not connect.", comment: "Shown while a session stop has waited several connection cycles"),
                         color: guidanceColors.warning
                     )
                 } else {
-                    pending(LocalizedString("Session stop queued — it is sent the next time the transmitter connects, which can take up to 5 minutes. Readings continue until then.", comment: "Shown while a session stop is waiting for the next connection"))
+                    pending(LocalizedString("The session stop is in the queue. The app sends it when the transmitter connects again. This can take up to 5 minutes. Readings continue until then.", comment: "Shown while a session stop is waiting for the next connection"))
                 }
             }
         }
@@ -647,7 +647,7 @@ struct G6SettingsView: View {
         if viewModel.state.isBatteryVeryLow {
             warning(
                 title: LocalizedString("Transmitter Battery Very Low", comment: "Settings warning title when the transmitter battery is very low"),
-                message: LocalizedString("Readings may be missing or arrive late, and the transmitter may respond slowly or not at all — including to stopping a session or calibrating. Replace the transmitter as soon as you can, and check your glucose with a fingerstick meter if readings stop.", comment: "Settings banner body when the transmitter battery is very low"),
+                message: LocalizedString("Readings may be missing or late. The transmitter may respond slowly or not at all. This includes when you stop a session or calibrate. Replace the transmitter as soon as possible. If readings stop, measure your glucose with a fingerstick meter.", comment: "Settings banner body when the transmitter battery is very low"),
                 color: guidanceColors.critical
             )
         }
@@ -749,7 +749,7 @@ struct G6SettingsView: View {
             ) {
                 Button(LocalizedString("Stop Session", comment: "Confirm stop session"), role: .destructive, action: viewModel.stopSensor)
             } message: {
-                Text(LocalizedString("You will stop getting readings until you start a new sensor. A stopped session cannot be restarted.", comment: "Confirmation message for stopping a session"))
+                Text(LocalizedString("You get no readings until you start a new sensor. You cannot restart a stopped session.", comment: "Confirmation message for stopping a session"))
             }
         }
     }
@@ -820,7 +820,7 @@ struct G6SettingsView: View {
                     if !viewModel.canCalibrate {
                         Spacer()
                         Text(viewModel.state.isInWarmup
-                             ? LocalizedString("After warm-up", comment: "Why calibration is unavailable during warm-up")
+                             ? LocalizedString("After warmup", comment: "Why calibration is unavailable during warm-up")
                              : LocalizedString("No sensor", comment: "Why calibration is unavailable without a session"))
                             .foregroundColor(.secondary)
                     }
@@ -831,7 +831,7 @@ struct G6SettingsView: View {
             Text(LocalizedString("Calibration", comment: "Settings section: calibration"))
         } footer: {
             if viewModel.state.isInWarmup {
-                Text(LocalizedString("Calibration becomes available once warm-up finishes. Do not make insulin decisions from early readings — use a fingerstick meter and follow your care team's guidance.", comment: "Footer explaining warm-up restrictions"))
+                Text(LocalizedString("Calibration is available after warmup. Do not make insulin decisions from early readings. Use a fingerstick meter and follow the instructions of your care team.", comment: "Footer explaining warm-up restrictions"))
             }
         }
     }
@@ -885,18 +885,18 @@ struct G6SettingsView: View {
         } header: {
             Text(LocalizedString("Apple Watch", comment: "Section title for the watch reading the G6 transmitter directly"))
         } footer: {
-            Text(LocalizedString("The watch connects to the transmitter on its own Bluetooth channel, so it keeps getting readings when your phone is out of range. The watch only reads glucose. Starting, stopping and calibrating stay on this phone.", comment: "Footer explaining the watch reading the G6 transmitter directly"))
+            Text(LocalizedString("The watch connects to the transmitter on its own Bluetooth channel. It continues to get readings when your phone is out of range. The watch only reads glucose. You start, stop and calibrate sessions on this phone.", comment: "Footer explaining the watch reading the G6 transmitter directly"))
         }
     }
 
     private func watchSlotWarning(_ slot: TransmitterSlot) -> String {
         switch slot {
         case .receiverOrPump:
-            return LocalizedString("The watch will use the channel a Dexcom receiver or a pump uses. If a receiver or pump gets glucose from this transmitter, it will lose its connection and stop getting readings. Turn this on only if no receiver or pump uses this transmitter.", comment: "Warning before the watch takes the receiver or pump Bluetooth slot")
+            return LocalizedString("The watch will use the channel of a Dexcom receiver or pump. If a receiver or pump gets glucose from this transmitter, that device loses its connection and gets no readings. Turn this on only if no receiver or pump uses this transmitter.", comment: "Warning before the watch takes the receiver or pump Bluetooth slot")
         case .phoneApp:
-            return LocalizedString("The watch will use the Dexcom app's channel. The Dexcom app must not be connected to this transmitter while the watch reads it.", comment: "Warning before the watch takes the phone app Bluetooth slot")
+            return LocalizedString("The watch will use the channel of the Dexcom app. Do not connect the Dexcom app to this transmitter while the watch reads it.", comment: "Warning before the watch takes the phone app Bluetooth slot")
         case .anubisExtra:
-            return LocalizedString("The watch will use the extra channel only Anubis transmitters have. Support for it is still being tested. If the watch stops getting readings, turn this off.", comment: "Warning before the watch takes the Anubis extra Bluetooth slot")
+            return LocalizedString("The watch will use the extra channel of Anubis transmitters. This channel is still in test. If the watch stops getting readings, turn this off.", comment: "Warning before the watch takes the Anubis extra Bluetooth slot")
         }
     }
 
@@ -905,7 +905,7 @@ struct G6SettingsView: View {
     private var manageSection: some View {
         Section {
             if viewModel.state.passiveModeEnabled {
-                Text(LocalizedString("Sessions and calibrations are managed in the Dexcom app while passive mode is on.", comment: "Explanation replacing the session action buttons in passive mode"))
+                Text(LocalizedString("In passive mode, you manage sessions and calibrations in the Dexcom app.", comment: "Explanation replacing the session action buttons in passive mode"))
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }
@@ -930,7 +930,7 @@ struct G6SettingsView: View {
             ) {
                 Button(LocalizedString("Delete CGM", comment: "Confirm CGM deletion"), role: .destructive, action: viewModel.didRequestDeletion)
             } message: {
-                Text(LocalizedString("This app will stop reading from your transmitter. Your sensor session keeps running on the transmitter itself.", comment: "Confirmation message for removing the CGM"))
+                Text(LocalizedString("This app stops reading from your transmitter. Your sensor session continues on the transmitter.", comment: "Confirmation message for removing the CGM"))
             }
         }
     }

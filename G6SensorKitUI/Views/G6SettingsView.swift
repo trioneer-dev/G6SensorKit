@@ -143,6 +143,22 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         }
     }
 
+    /// None during warm-up or after signal loss, so a stale value never shows.
+    var displayedReading: G6StoredReading? {
+        guard let reading = state.latestReading, !isSignalLost, !state.isInWarmup else {
+            return nil
+        }
+        return reading
+    }
+
+    var trend: GlucoseTrend? {
+        guard let arrow = G6TrendArrow(dexcomRateMgDLPerMinute: displayedReading?.trendRateMgDLPerMinute) else {
+            return nil
+        }
+        // Both number the arrows 1 (up-up-up) to 7 (down-down-down).
+        return GlucoseTrend(rawValue: arrow.rawValue)
+    }
+
     var canCalibrate: Bool {
         state.sensorStartDate != nil && !state.isInWarmup
     }
@@ -243,7 +259,9 @@ struct G6SettingsView: View {
 
     @ObservedObject var viewModel: G6SettingsViewModel
 
+    @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
     @Environment(\.guidanceColors) private var guidanceColors
+    @Environment(\.glucoseTintColor) private var glucoseTintColor
 
     @State private var showingStopConfirmation = false
     @State private var showingDeleteConfirmation = false
@@ -286,6 +304,7 @@ struct G6SettingsView: View {
                 sensorLifecycleRow.padding(.bottom, 8)
             }
 
+            lastReadingRow
             sensorStatusRow
             notices
         }
@@ -371,6 +390,140 @@ struct G6SettingsView: View {
         formatter.maximumUnitCount = 2
         return formatter
     }()
+
+    // MARK: Last reading
+
+    private var lastReadingRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(LocalizedString("Last reading", comment: "Label above the last reading row"))
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+            HStack(alignment: .center) {
+                lastReadingValue
+                Spacer()
+                lastReadingAge
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private var lastReadingValue: some View {
+        if viewModel.sessionIsOver {
+            HStack(spacing: 8) {
+                badge(systemName: "exclamationmark", color: guidanceColors.critical)
+                Text(LocalizedString("Replace Sensor", comment: "Last reading row text once the session is over"))
+                    .font(.headline)
+                    .lineLimit(2)
+            }
+        } else if let reading = viewModel.displayedReading {
+            HStack(spacing: 8) {
+                if let trend = viewModel.trend {
+                    badge(text: trend.symbol, color: glucoseTintColor)
+                        .accessibilityLabel(trend.localizedDescription)
+                } else {
+                    badge(systemName: "minus", color: glucoseTintColor)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(displayGlucosePreference.format(
+                        LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: reading.glucoseMgDL),
+                        includeUnit: false))
+                        .font(.system(size: 28, weight: .bold))
+                    Text(displayGlucosePreference.unit.localizedShortUnitString)
+                        .foregroundColor(.secondary)
+                }
+            }
+        } else if viewModel.phase == .warmup {
+            HStack(spacing: 8) {
+                outlinedBadge(systemName: "clock", color: glucoseTintColor)
+                Text(LocalizedString("Sensor Warmup", comment: "Last reading row text during warmup"))
+                    .font(.headline)
+                    .lineLimit(2)
+            }
+        } else {
+            Text(LocalizedString("– – –", comment: "No glucose value representation (3 dashes for mg/dL)"))
+                .font(.system(size: 28, weight: .bold))
+                .foregroundColor(.secondary)
+        }
+    }
+
+    /// Countdown to the next reading while one is due, then minutes since the last.
+    @ViewBuilder
+    private var lastReadingAge: some View {
+        if let latest = viewModel.state.latestReading?.date, !viewModel.sessionIsOver {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let age = max(0, context.date.timeIntervalSince(latest))
+                if age < Self.readingInterval + Self.readingGrace {
+                    let remaining = max(0, Int((Self.readingInterval - age).rounded(.up)))
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .accessibilityHidden(true)
+                        Text(String(format: "%d:%02d", remaining / 60, remaining % 60))
+                            .monospacedDigit()
+                            .accessibilityLabel(String(format: LocalizedString("Next reading in %1$@", comment: "Accessibility label for the countdown to the next reading (1: duration)"),
+                                                       Self.countdownFormatter.string(from: TimeInterval(remaining)) ?? ""))
+                    }
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                } else {
+                    let minutes = Int(age / 60)
+                    let color: Color = minutes > 20 ? guidanceColors.critical : (minutes > 10 ? guidanceColors.warning : glucoseTintColor)
+                    HStack(spacing: 8) {
+                        badge(systemName: "arrow.triangle.2.circlepath", color: color)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(minutes < 90 ? String(minutes) : String(minutes / 60))
+                                .font(.system(size: 28, weight: .bold))
+                            Text(minutes < 90
+                                ? LocalizedString("min", comment: "Unit after the minutes-since-last-reading number")
+                                : LocalizedString("hr", comment: "Unit after the hours-since-last-reading number"))
+                                .foregroundColor(.secondary)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Self.durationFormatter.string(from: TimeInterval(minutes * 60)) ?? "")
+                    }
+                }
+            }
+        }
+    }
+
+    private static let countdownFormatter: DateComponentsFormatter = {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.minute, .second]
+        formatter.unitsStyle = .full
+        return formatter
+    }()
+
+    private static let readingInterval: TimeInterval = 5 * 60
+    /// How long past due the countdown holds at 0:00 before the age shows.
+    private static let readingGrace: TimeInterval = 60
+
+    private func badge(systemName: String, color: Color) -> some View {
+        Image(systemName: systemName)
+            .font(.system(size: 14, weight: .bold))
+            .foregroundColor(.white)
+            .frame(width: 28, height: 28)
+            .background(Circle().fill(color))
+            .accessibilityHidden(true)
+    }
+
+    /// Hollow variant, for states that are pending rather than alarming.
+    private func outlinedBadge(systemName: String, color: Color) -> some View {
+        Image(systemName: systemName)
+            .font(.system(size: 14, weight: .bold))
+            .foregroundColor(color)
+            .frame(width: 28, height: 28)
+            .overlay(Circle().stroke(color, lineWidth: 2))
+            .accessibilityHidden(true)
+    }
+
+    private func badge(text: String, color: Color) -> some View {
+        Text(text)
+            .font(.system(size: 14, weight: .bold))
+            .foregroundColor(.white)
+            .frame(width: 28, height: 28)
+            .background(Circle().fill(color))
+    }
 
     private struct Status {
         let icon: String

@@ -289,6 +289,7 @@ struct G6SettingsView: View {
 
     // MARK: - Status
 
+    @ViewBuilder
     private var statusSection: some View {
         Section {
             VStack(spacing: 0) {
@@ -302,9 +303,11 @@ struct G6SettingsView: View {
                     Spacer()
                 }
                 sensorLifecycleRow.padding(.bottom, 8)
+                lastReadingRow.padding(.top, 8)
             }
+        }
 
-            lastReadingRow
+        Section {
             sensorStatusRow
             notices
         }

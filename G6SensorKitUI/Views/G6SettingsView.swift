@@ -790,7 +790,6 @@ struct G6SettingsView: View {
                     .foregroundColor(.secondary)
             }
 
-            Button(LocalizedString("How to Apply a Sensor", comment: "Row to the placement guide"), action: viewModel.toPlacementGuide)
         } header: {
             Text(LocalizedString("Manage", comment: "Settings section: manage"))
         }
@@ -813,8 +812,6 @@ struct G6SettingsView: View {
             } message: {
                 Text(LocalizedString("This app will stop reading from your transmitter. Your sensor session keeps running on the transmitter itself.", comment: "Confirmation message for removing the CGM"))
             }
-        } footer: {
-            Text(LocalizedString("“Dexcom”, “G6”, and “ONE” are trademarks of Dexcom, Inc., used here only to describe which devices are compatible. This app is not made by or endorsed by Dexcom.", comment: "Trademark attribution footer"))
         }
     }
 }

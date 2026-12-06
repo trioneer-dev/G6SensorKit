@@ -4,8 +4,8 @@
 //
 //  Copyright © 2026 Nightscout Foundation. MIT License.
 //
-//  Calibration entry, transmitter and battery details, Anubis session-length
-//  settings, and optional Dexcom Share upload configuration.
+//  Calibration entry, transmitter and battery details, and Anubis
+//  session-length settings.
 //
 
 import SwiftUI
@@ -783,78 +783,5 @@ struct G6SensorLifeSettingsView: View {
     private func save() {
         viewModel.cgmManager.setSensorLifeDays(days)
         stagedDays = nil
-    }
-}
-
-// MARK: - Dexcom Share upload
-
-struct G6ShareUploadSettingsView: View {
-
-    let cgmManager: G6CGMManager
-
-    @State private var isEnabled: Bool
-    @State private var username: String = ""
-    @State private var password: String = ""
-    @State private var statusMessage: String?
-
-    init(cgmManager: G6CGMManager) {
-        self.cgmManager = cgmManager
-        _isEnabled = State(initialValue: cgmManager.state.shareUploadEnabled)
-    }
-
-    var body: some View {
-        List {
-            Section {
-                Toggle(LocalizedString("Upload to Dexcom Share", comment: "Toggle label for Share upload"), isOn: $isEnabled)
-            } footer: {
-                Text(LocalizedString("Turning this on sends your readings to Dexcom Share so people who follow you can see them in the Dexcom Follow app. It is optional, and your readings still work in this app without it.", comment: "Footer explaining Share upload"))
-            }
-
-            if isEnabled {
-                Section {
-                    TextField(LocalizedString("Username", comment: "Share account username field"), text: $username)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                    SecureField(LocalizedString("Password", comment: "Share account password field"), text: $password)
-
-                    Button(LocalizedString("Save Credentials", comment: "Button to save Share credentials")) {
-                        save()
-                    }
-                    .disabled(username.isEmpty || password.isEmpty)
-                } header: {
-                    Text(LocalizedString("Dexcom Account", comment: "Section header for Share account"))
-                } footer: {
-                    Text(LocalizedString("Your username and password are stored in the iOS Keychain on this device only. They are never written into app settings, logs, or backups of this app's data.", comment: "Footer explaining Keychain credential storage"))
-                }
-            }
-
-            if let statusMessage = statusMessage {
-                Section {
-                    Text(statusMessage).font(.subheadline)
-                }
-            }
-
-        }
-        .listStyle(.insetGrouped)
-        .onChange(of: isEnabled) { newValue in
-            cgmManager.setShareUploadEnabled(newValue)
-            if !newValue {
-                try? G6ShareCredentialStore(transmitterID: cgmManager.state.transmitterID).delete()
-                username = ""
-                password = ""
-                statusMessage = LocalizedString("Upload turned off and saved credentials removed.", comment: "Status message after disabling Share upload")
-            }
-        }
-    }
-
-    private func save() {
-        let store = G6ShareCredentialStore(transmitterID: cgmManager.state.transmitterID)
-        do {
-            try store.save(G6ShareCredentials(username: username, password: password))
-            password = ""
-            statusMessage = LocalizedString("Credentials saved to the Keychain.", comment: "Status message after saving Share credentials")
-        } catch {
-            statusMessage = LocalizedString("Could not save your credentials. Try again.", comment: "Status message when saving Share credentials fails")
-        }
     }
 }

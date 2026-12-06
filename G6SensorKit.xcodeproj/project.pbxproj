@@ -33,13 +33,11 @@
 		4372C15938211A7BCB7EF667 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 689F1D5EA66AE8C0FC2F571C /* Foundation.framework */; };
 		51AA80EED323BB1051CCF352 /* G6SensorKitUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 9D531F0A53057A0235E7C192 /* G6SensorKitUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		5623B9849DDAC97251E7B413 /* G6CGMManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB56C95B7CD81513D98B212 /* G6CGMManager.swift */; };
-		5CA33973DBB9A4E8F37E31AF /* G6ShareCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9DBE6B77523AE6CF47FE179 /* G6ShareCredentialStore.swift */; };
 		68C01BC317395CAFACEFA28E /* G6AlertEvaluator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BFF9D322E96EE881F0910FD /* G6AlertEvaluator.swift */; };
 		77CD64A55933B10835781892 /* G6UICoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60451EC9CB88AAED72C7B4C0 /* G6UICoordinator.swift */; };
 		7A17394DCB757B79A35A9401 /* LoopKitUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 93F66577CA895DC0539B94DB /* LoopKitUI.framework */; };
 		7B236774AE21607067257858 /* G6SensorKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8B421AE8197339D306979939 /* G6SensorKit.framework */; };
 		81CC3E50E4370774F5954A78 /* G6SensorKitPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15C3F478B37D28F487EA970 /* G6SensorKitPlugin.swift */; };
-		83FDE18A177B5C10B0504485 /* G6ShareCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9DBE6B77523AE6CF47FE179 /* G6ShareCredentialStore.swift */; };
 		84E98310287C4DAF8D376F5C /* G6SensorKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8B421AE8197339D306979939 /* G6SensorKit.framework */; };
 		8587D2CC46C9C9CB94B2D3FA /* HKUnit.swift in Sources */ = {isa = PBXBuildFile; fileRef = E067B8007DAFB29BE2F03F48 /* HKUnit.swift */; };
 		85D8C77F66A1FF1AF57A8F17 /* G6ApplySensorViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D5C11477C372E423D1838A5 /* G6ApplySensorViews.swift */; };
@@ -129,7 +127,6 @@
 		AAFC51720925E26FFF9526D8 /* G6Alert.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = G6Alert.swift; sourceTree = "<group>"; };
 		ABB63314B843491AD67FAFB8 /* G6DetailViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = G6DetailViews.swift; path = Views/G6DetailViews.swift; sourceTree = "<group>"; };
 		AFB4FF079E0E059B0A2514C4 /* G6SimulatedSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = G6SimulatedSession.swift; sourceTree = "<group>"; };
-		B9DBE6B77523AE6CF47FE179 /* G6ShareCredentialStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = G6ShareCredentialStore.swift; sourceTree = "<group>"; };
 		BC82866E887A9C466610864B /* G6Graphics.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = G6Graphics.swift; path = Views/G6Graphics.swift; sourceTree = "<group>"; };
 		C199CCC759EB31B7459FAF02 /* HKUnit.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HKUnit.swift; sourceTree = "<group>"; };
 		DAF739DBBA35C93627B2A12C /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -251,7 +248,6 @@
 				5BFF9D322E96EE881F0910FD /* G6AlertEvaluator.swift */,
 				2AB56C95B7CD81513D98B212 /* G6CGMManager.swift */,
 				650CB121B3A64293DDF66491 /* G6CGMManagerState.swift */,
-				B9DBE6B77523AE6CF47FE179 /* G6ShareCredentialStore.swift */,
 				AFB4FF079E0E059B0A2514C4 /* G6SimulatedSession.swift */,
 				2803D463F94F749B9B4C4480 /* Localizable.xcstrings */,
 			);
@@ -486,7 +482,6 @@
 				68C01BC317395CAFACEFA28E /* G6AlertEvaluator.swift in Sources */,
 				D8A0CCEB1F717AEFA01BD72E /* G6CGMManager.swift in Sources */,
 				AD55C405E3877C5843955964 /* G6CGMManagerState.swift in Sources */,
-				5CA33973DBB9A4E8F37E31AF /* G6ShareCredentialStore.swift in Sources */,
 				2730FCCBA13B4348BA87E4AB /* G6SimulatedSession.swift in Sources */,
 				E1DC8ACFCF197FAEEF58DD9E /* HKUnit.swift in Sources */,
 				0A40D51CEA7B0C816C8D0E62 /* LocalizedString.swift in Sources */,
@@ -522,7 +517,6 @@
 				9068DC2E9303B2620EC57AF2 /* G6AlertEvaluator.swift in Sources */,
 				5623B9849DDAC97251E7B413 /* G6CGMManager.swift in Sources */,
 				3A518597A56D377383B5D384 /* G6CGMManagerState.swift in Sources */,
-				83FDE18A177B5C10B0504485 /* G6ShareCredentialStore.swift in Sources */,
 				4159FE6F9D1C67AA7D355705 /* G6SimulatedSession.swift in Sources */,
 				3D85A309CDAA70C948DB7D06 /* HKUnit.swift in Sources */,
 				25B13BDAFD609EC61E01ED42 /* LocalizedString.swift in Sources */,

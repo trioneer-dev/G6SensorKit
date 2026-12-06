@@ -234,7 +234,6 @@ public final class G6CGMManager: CGMManager {
             "transmitterStartDate: \(String(describing: state.transmitterStartDate))",
             "isInWarmup: \(state.isInWarmup)",
             "latestReadingDate: \(String(describing: state.latestReading?.date))",
-            "shareUploadEnabled: \(state.shareUploadEnabled)",
             session.map(String.init(reflecting:)) ?? "No session",
         ].joined(separator: "\n")
     }
@@ -471,12 +470,6 @@ public final class G6CGMManager: CGMManager {
         (session as? TransmitterSession)?.slot = state.effectiveTransmitterSlot
     }
 
-    public func setShareUploadEnabled(_ enabled: Bool) {
-        mutateState { state in
-            state.shareUploadEnabled = enabled
-        }
-    }
-
     public func setShouldSyncToRemoteService(_ enabled: Bool) {
         mutateState { state in
             state.shouldSyncToRemoteService = enabled
@@ -614,11 +607,6 @@ public final class G6CGMManager: CGMManager {
         #endif
         session?.stop()
         session = nil
-
-        // Best-effort credential cleanup; failure to delete must not block.
-        if !state.configuredByAnotherController {
-            try? G6ShareCredentialStore(transmitterID: state.transmitterID).delete()
-        }
 
         let delegate = cgmManagerDelegate
         for alert in G6Alert.allCases {

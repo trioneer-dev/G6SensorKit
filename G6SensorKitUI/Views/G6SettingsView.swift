@@ -23,7 +23,6 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
     let toTransmitterDetails: () -> Void
     let toBatteryDetails: () -> Void
     let toSensorLifeSettings: () -> Void
-    let toShareUpload: () -> Void
     let toPlacementGuide: () -> Void
     let didRequestDeletion: () -> Void
     let didFinish: () -> Void
@@ -36,7 +35,6 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         toTransmitterDetails: @escaping () -> Void,
         toBatteryDetails: @escaping () -> Void,
         toSensorLifeSettings: @escaping () -> Void,
-        toShareUpload: @escaping () -> Void,
         toPlacementGuide: @escaping () -> Void,
         didRequestDeletion: @escaping () -> Void,
         didFinish: @escaping () -> Void
@@ -47,7 +45,6 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         self.toTransmitterDetails = toTransmitterDetails
         self.toBatteryDetails = toBatteryDetails
         self.toSensorLifeSettings = toSensorLifeSettings
-        self.toShareUpload = toShareUpload
         self.toPlacementGuide = toPlacementGuide
         self.didRequestDeletion = didRequestDeletion
         self.didFinish = didFinish
@@ -276,7 +273,6 @@ struct G6SettingsView: View {
             }
             sensorSection
             transmitterSection
-            shareSection
             if viewModel.showsWatchDirectRead {
                 watchDirectReadSection
             }
@@ -837,20 +833,6 @@ struct G6SettingsView: View {
             if viewModel.state.isInWarmup {
                 Text(LocalizedString("Calibration becomes available once warm-up finishes. Do not make insulin decisions from early readings — use a fingerstick meter and follow your care team's guidance.", comment: "Footer explaining warm-up restrictions"))
             }
-        }
-    }
-
-    // MARK: - Dexcom Share
-
-    private var shareSection: some View {
-        Section(header: Text(LocalizedString("Dexcom Share", comment: "Settings section: Dexcom Share"))) {
-            navRow(
-                LocalizedString("Upload to Dexcom Share", comment: "Row to Share upload settings"),
-                value: viewModel.state.shareUploadEnabled
-                    ? LocalizedString("On", comment: "Value when Share upload is on")
-                    : LocalizedString("Off", comment: "Value when Share upload is off"),
-                action: viewModel.toShareUpload
-            )
         }
     }
 

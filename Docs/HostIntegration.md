@@ -144,7 +144,7 @@ sources under the same module name, against the host's `LoopKit-watchOS`.
   phone's. A change of slot, mode or Anubis detection changes the export, so
   the host rebuilds the watch's manager.
 - `init(adopting:localState:)` builds a direct-mode manager on that slot. It
-  only reads: commands are dropped, it keeps no Share credentials, and it
+  only reads: commands are dropped, and it
   learns the activation and session start dates from the transmitter.
 - `statusDidChange` is posted on the main queue whenever the manager's
   observers are notified; `recheckAcquisition()` re-arms the connection for a

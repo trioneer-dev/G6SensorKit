@@ -6,8 +6,7 @@
 //
 //  Persistence conventions follow LibreLoop's state layer: schema-migration
 //  key fallbacks, numeric-width bridging (UserDefaults cannot hold UInt16),
-//  bounded collections, and sparse writes. No secrets are stored here —
-//  optional Dexcom Share credentials live in the Keychain.
+//  bounded collections, and sparse writes. No secrets are stored here.
 //
 
 import Foundation
@@ -79,10 +78,6 @@ public struct G6CGMManagerState: RawRepresentable {
 
     /// Firmware version string from the transmitter version response.
     public var firmwareVersion: String?
-
-    /// Whether optional Dexcom Share upload is enabled. The credentials
-    /// themselves are never stored here — see G6ShareCredentialStore.
-    public var shareUploadEnabled: Bool
 
     public var isOnboarded: Bool
 
@@ -169,7 +164,6 @@ public struct G6CGMManagerState: RawRepresentable {
         latestReading: G6StoredReading? = nil,
         recentReadings: [G6StoredReading] = [],
         firmwareVersion: String? = nil,
-        shareUploadEnabled: Bool = false,
         isOnboarded: Bool = false,
         setupStep: G6SetupStep? = nil,
         pendingCommands: [Command.RawValue] = [],
@@ -192,7 +186,6 @@ public struct G6CGMManagerState: RawRepresentable {
         self.latestReading = latestReading
         self.recentReadings = recentReadings
         self.firmwareVersion = firmwareVersion
-        self.shareUploadEnabled = shareUploadEnabled
         self.isOnboarded = isOnboarded
         self.setupStep = setupStep
         self.pendingCommands = pendingCommands
@@ -247,7 +240,6 @@ public struct G6CGMManagerState: RawRepresentable {
             latestReading: (rawValue["latestReading"] as? G6StoredReading.RawValue).flatMap(G6StoredReading.init(rawValue:)),
             recentReadings: (rawValue["recentReadings"] as? [G6StoredReading.RawValue])?.compactMap(G6StoredReading.init(rawValue:)) ?? [],
             firmwareVersion: rawValue["firmwareVersion"] as? String,
-            shareUploadEnabled: rawValue["shareUploadEnabled"] as? Bool ?? false,
             isOnboarded: rawValue["isOnboarded"] as? Bool ?? isLegacyCGMBLEKitState,
             setupStep: (rawValue["setupStep"] as? String).flatMap(G6SetupStep.init(rawValue:)),
             pendingCommands: rawValue["pendingCommands"] as? [Command.RawValue] ?? [],
@@ -288,9 +280,6 @@ public struct G6CGMManagerState: RawRepresentable {
         }
 
         // Sparse writes: only persist flags when set.
-        if shareUploadEnabled {
-            raw["shareUploadEnabled"] = true
-        }
         if isOnboarded {
             raw["isOnboarded"] = true
         }
@@ -692,7 +681,6 @@ extension G6CGMManagerState: Equatable {
             && lhs.latestReading == rhs.latestReading
             && lhs.recentReadings == rhs.recentReadings
             && lhs.firmwareVersion == rhs.firmwareVersion
-            && lhs.shareUploadEnabled == rhs.shareUploadEnabled
             && lhs.isOnboarded == rhs.isOnboarded
             && lhs.setupStep == rhs.setupStep
             && lhs.lastSessionStartFailure == rhs.lastSessionStartFailure

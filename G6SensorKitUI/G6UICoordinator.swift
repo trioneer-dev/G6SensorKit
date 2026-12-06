@@ -33,7 +33,6 @@ enum G6UIScreen {
     case transmitterDetails
     case batteryDetails
     case sensorLifeSettings
-    case shareUpload
 
     /// Persisted resume marker for onboarding screens.
     var setupStep: G6SetupStep? {
@@ -447,7 +446,6 @@ public class G6UICoordinator: UINavigationController, CGMManagerOnboarding, Comp
                         toTransmitterDetails: { [weak self] in self?.navigateTo(.transmitterDetails) },
                         toBatteryDetails: { [weak self] in self?.navigateTo(.batteryDetails) },
                         toSensorLifeSettings: { [weak self] in self?.navigateTo(.sensorLifeSettings) },
-                        toShareUpload: { [weak self] in self?.navigateTo(.shareUpload) },
                         toPlacementGuide: { [weak self] in self?.navigateTo(.placementGuide) },
                         didRequestDeletion: { [weak self] in self?.deleteCGM() },
                         didFinish: { [weak self] in
@@ -499,15 +497,6 @@ public class G6UICoordinator: UINavigationController, CGMManagerOnboarding, Comp
             return hostingController(
                 rootView: G6SensorLifeSettingsView(cgmManager: cgmManager),
                 title: LocalizedString("Session Length", comment: "Navigation title for sensor life settings")
-            )
-
-        case .shareUpload:
-            guard let cgmManager = cgmManager else {
-                return UIViewController()
-            }
-            return hostingController(
-                rootView: G6ShareUploadSettingsView(cgmManager: cgmManager),
-                title: LocalizedString("Dexcom Share", comment: "Navigation title for Share upload settings")
             )
         }
     }

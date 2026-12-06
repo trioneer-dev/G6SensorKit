@@ -208,12 +208,11 @@ public struct G6CGMManagerState: RawRepresentable {
             return nil
         }
 
-        // Migration from CGMBLEKit: its TransmitterManagerState persists
-        // `sensorStartOffset` and never `sensorLifeDays` or
-        // `passiveModeEnabled`, while every G6SensorKit state carries
-        // `sensorLifeDays`. CGMBLEKit ran passive-only, so a legacy-shaped
-        // state migrates into passive mode with onboarding already complete.
-        let isLegacyCGMBLEKitState = rawValue["sensorLifeDays"] == nil && rawValue["passiveModeEnabled"] == nil
+        // Migration from CGMBLEKit: G6SensorKit always writes
+        // `passiveModeEnabled`, and CGMBLEKit never does (Trio's fork does
+        // write `sensorLifeDays`). CGMBLEKit ran passive-only, so its state
+        // migrates into passive mode with onboarding already complete.
+        let isLegacyCGMBLEKitState = rawValue["passiveModeEnabled"] == nil
 
         // UInt16 cannot round-trip through a property list, so accept Int too.
         let expiry = (rawValue["transmitterExpiryInDays"] as? UInt16)

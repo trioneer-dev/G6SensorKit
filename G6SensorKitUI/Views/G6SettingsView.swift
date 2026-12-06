@@ -420,10 +420,10 @@ struct G6SettingsView: View {
         } else if let reading = viewModel.displayedReading {
             HStack(spacing: 8) {
                 if let trend = viewModel.trend {
-                    badge(text: trend.symbol, color: glucoseTintColor)
+                    Text(trend.symbol)
+                        .font(.system(size: 14, weight: .bold))
+                        .frame(width: 28, height: 28)
                         .accessibilityLabel(trend.localizedDescription)
-                } else {
-                    badge(systemName: "minus", color: glucoseTintColor)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(displayGlucosePreference.format(
@@ -515,14 +515,6 @@ struct G6SettingsView: View {
             .frame(width: 28, height: 28)
             .overlay(Circle().stroke(color, lineWidth: 2))
             .accessibilityHidden(true)
-    }
-
-    private func badge(text: String, color: Color) -> some View {
-        Text(text)
-            .font(.system(size: 14, weight: .bold))
-            .foregroundColor(.white)
-            .frame(width: 28, height: 28)
-            .background(Circle().fill(color))
     }
 
     private struct Status {

@@ -195,8 +195,8 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         switch state.batteryLevel {
         case .unknown:
             return nil
-        case .high:
-            return LocalizedString("High", comment: "Battery level: high")
+        case .normal:
+            return LocalizedString("Normal", comment: "Battery level: within normal operating range")
         case .low:
             return LocalizedString("Low", comment: "Battery level: low")
         case .veryLow:

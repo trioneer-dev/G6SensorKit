@@ -431,7 +431,7 @@ public class G6UICoordinator: UINavigationController, CGMManagerOnboarding, Comp
                     manager: cgmManager,
                     didFinish: { [weak self] in self?.stepFinished() }
                 ),
-                title: LocalizedString("Warm-Up", comment: "Navigation title for warm-up screen")
+                title: LocalizedString("Warmup", comment: "Navigation title for warm-up screen")
             )
 
         case .settings:

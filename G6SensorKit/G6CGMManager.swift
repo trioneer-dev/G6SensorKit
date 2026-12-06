@@ -274,7 +274,7 @@ public final class G6CGMManager: CGMManager {
     private func describeStartRefusal(_ code: SessionStartResponse) -> String {
         if state.isTransmitterExpired, let expiration = state.transmitterExpirationDate {
             return String(
-                format: LocalizedString("This transmitter reached the end of its %d-day life on %@ and can no longer start a sensor session. A new transmitter is needed.", comment: "Explanation when an expired transmitter refuses a session start (1: lifetime days, 2: expiry date)"),
+                format: LocalizedString("This transmitter reached the end of its %d-day life on %@. It cannot start a sensor session. You need a new transmitter.", comment: "Explanation when an expired transmitter refuses a session start (1: lifetime days, 2: expiry date)"),
                 Int(state.transmitterLifetime / 86400),
                 DateFormatter.localizedString(from: expiration, dateStyle: .medium, timeStyle: .none)
             )
@@ -284,7 +284,7 @@ public final class G6CGMManager: CGMManager {
         case .staleStartCommand:
             return LocalizedString("The transmitter did not accept the start time. Try starting the sensor again.", comment: "Session start refused as stale")
         default:
-            return LocalizedString("The transmitter did not start a sensor session. Try again, and check that the transmitter is clicked firmly into the sensor holder.", comment: "Session start refused for an unclear reason")
+            return LocalizedString("The transmitter did not start a sensor session. Check that the transmitter is firmly in the sensor holder. Then try again.", comment: "Session start refused for an unclear reason")
         }
     }
 
@@ -523,7 +523,7 @@ public final class G6CGMManager: CGMManager {
                 date: Date(),
                 type: .sensorEnd,
                 deviceIdentifier: previousID,
-                failureMessage: LocalizedString("Ended because the transmitter was replaced", comment: "Reason recorded when a session ends due to a transmitter swap")
+                failureMessage: LocalizedString("Ended because you replaced the transmitter", comment: "Reason recorded when a session ends due to a transmitter swap")
             )
             delegate.notify { delegate in
                 delegate?.cgmManager(self, hasNew: [sensorEnded])

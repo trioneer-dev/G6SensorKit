@@ -4,9 +4,7 @@
 //
 //  Copyright © 2026 Nightscout Foundation. MIT License.
 //
-//  Layout follows the shape used by EversenseKit and LibreLoop: a hero header
-//  with the device and its live state, a session progress bar, a compact
-//  metadata grid, then grouped actions and detail navigation.
+//  Layout follows SyaiKit's status section and G7SensorKit's labelled rows.
 //
 
 import SwiftUI
@@ -109,8 +107,21 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         return Date().timeIntervalSince(date) > .minutes(20)
     }
 
+    /// Session over and the sensor needs replacing.
+    var sessionIsOver: Bool {
+        phase == .expired || phase == .failed
+    }
+
     /// Warm-up shows warm-up progress; otherwise progress through the session.
     var progressFraction: Double {
+        switch phase {
+        case .noSession, .transmitterExpired:
+            return 0
+        case .expired, .failed:
+            return 1
+        case .warmup, .active, .expiringSoon, .signalLoss:
+            break
+        }
         if state.isInWarmup, let start = state.sensorStartDate {
             return min(max(Date().timeIntervalSince(start) / state.warmupPeriod, 0), 1)
         }
@@ -122,65 +133,23 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         return min(max(Date().timeIntervalSince(start) / total, 0), 1)
     }
 
-    /// Right-hand detail on the lifecycle bar; the phase name carries the
-    /// meaning, so this is just the time.
-    var progressDetail: String {
-        if state.hasSessionWithUnknownStart {
-            return LocalizedString("Start time unknown", comment: "Detail when a session is running but its start is unknown")
-        }
-        if state.isInWarmup, let end = state.warmupEndDate {
-            return String(
-                format: LocalizedString("%@ until ready", comment: "Warm-up remaining (1: duration)"),
-                Self.durationText(end.timeIntervalSinceNow)
-            )
-        }
-        guard let expiration = state.sensorExpirationDate else {
-            return ""
-        }
-        let remaining = expiration.timeIntervalSinceNow
-        if remaining <= 0 {
-            return LocalizedString("Replace sensor", comment: "Detail when the session is over")
-        }
-        return String(
-            format: LocalizedString("%@ remaining", comment: "Session remaining (1: duration)"),
-            Self.durationText(remaining)
-        )
-    }
-
-    var glucoseText: String? {
-        guard let reading = state.latestReading, !isSignalLost, !state.isInWarmup else {
+    /// Time left until warm-up ends or the session does; nil when undated.
+    var remaining: TimeInterval? {
+        switch phase {
+        case .warmup:
+            return state.warmupEndDate.map { max(0, $0.timeIntervalSinceNow) }
+        case .active, .expiringSoon, .signalLoss:
+            guard !state.hasSessionWithUnknownStart else { return nil }
+            return state.sensorExpirationDate.map { max(0, $0.timeIntervalSinceNow) }
+        case .noSession, .transmitterExpired, .expired, .failed:
             return nil
         }
-        return "\(Int(reading.glucoseMgDL))"
-    }
-
-    var trendSymbol: String? {
-        guard !isSignalLost,
-              let arrow = G6TrendArrow(dexcomRateMgDLPerMinute: state.latestReading?.trendRateMgDLPerMinute)
-        else {
-            return nil
-        }
-        return arrow.symbolName
-    }
-
-    var lastReadingText: String {
-        guard let date = state.latestReading?.date else {
-            return LocalizedString("—", comment: "Placeholder for missing value")
-        }
-        let minutes = Int(Date().timeIntervalSince(date) / 60)
-        if minutes < 1 {
-            return LocalizedString("Just now", comment: "Reading received less than a minute ago")
-        }
-        return String(format: LocalizedString("%d min ago", comment: "Minutes since last reading (1: minutes)"), minutes)
     }
 
     var canCalibrate: Bool {
         state.sensorStartDate != nil && !state.isInWarmup
     }
 
-    /// Headline battery level for the settings row; nil until the first
-    /// battery read, so the row stays hidden for transmitters we have
-    /// never heard battery from.
     // MARK: - Watch direct read
 
     /// Offered when the host supports it and a paired watch has the app
@@ -203,6 +172,7 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         cgmManager.setWatchDirectReadEnabled(enabled)
     }
 
+    /// Nil until the first battery read, which hides the row.
     var batteryLevelText: String? {
         switch state.batteryLevel {
         case .unknown:
@@ -242,18 +212,24 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
     /// Stops and calibrations that failed to send or expired unsent, while
     /// they are still worth telling the user about. Starts are left out: a
     /// failed start already shows its own explanation.
-    var undeliveredCommandNotices: [String] {
+    var undeliveredCommandNotices: [(title: String, message: String)] {
         state.outstandingUndeliveredCommands.compactMap { undelivered in
             Self.undeliveredNotice(for: undelivered.entry.command)
         }
     }
 
-    private static func undeliveredNotice(for command: Command) -> String? {
+    private static func undeliveredNotice(for command: Command) -> (title: String, message: String)? {
         switch command {
         case .stopSensor:
-            return LocalizedString("The stop could not be sent to the transmitter, so the session is still running. Stop it again with your phone close to the transmitter.", comment: "Shown when a session stop failed to send")
+            return (
+                LocalizedString("Stop Not Sent", comment: "Title shown when a session stop failed to send"),
+                LocalizedString("The stop could not be sent to the transmitter, so the session is still running. Stop it again with your phone close to the transmitter.", comment: "Shown when a session stop failed to send")
+            )
         case .calibrateSensor:
-            return LocalizedString("Your last calibration could not be sent to the transmitter and was not applied. To calibrate, take a new fingerstick and enter it.", comment: "Shown when a calibration failed to send or expired unsent")
+            return (
+                LocalizedString("Calibration Not Sent", comment: "Title shown when a calibration failed to send"),
+                LocalizedString("Your last calibration could not be sent to the transmitter and was not applied. To calibrate, take a new fingerstick and enter it.", comment: "Shown when a calibration failed to send or expired unsent")
+            )
         case .startSensor, .resetTransmitter:
             return nil
         }
@@ -264,377 +240,499 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         // has ended while it carries on, so they must be told.
         cgmManager.enqueue(.stopSensor(at: Date()), notifyIfUndelivered: true)
     }
-
-    static func durationText(_ interval: TimeInterval) -> String {
-        let total = max(0, Int(interval))
-        let days = total / 86400
-        let hours = (total % 86400) / 3600
-        let minutes = (total % 3600) / 60
-        if days > 0 {
-            return String(format: LocalizedString("%dd %dh", comment: "Duration in days and hours"), days, hours)
-        }
-        if hours > 0 {
-            return String(format: LocalizedString("%dh %dm", comment: "Duration in hours and minutes"), hours, minutes)
-        }
-        return String(format: LocalizedString("%dm", comment: "Duration in minutes"), minutes)
-    }
 }
 
 struct G6SettingsView: View {
 
     @ObservedObject var viewModel: G6SettingsViewModel
 
-    @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
+    @Environment(\.guidanceColors) private var guidanceColors
 
     @State private var showingStopConfirmation = false
     @State private var showingDeleteConfirmation = false
     @State private var showingWatchConfirmation = false
+    @State private var copiedValue: String?
 
     var body: some View {
         List {
-            sensorImageHeader
+            statusSection
+            if !viewModel.state.passiveModeEnabled, !viewModel.canStartSensor {
+                calibrationSection
+            }
             sensorSection
-            lastReadingSection
-            metadataSection
-            actionsSection
-            detailsSection
+            transmitterSection
+            shareSection
             if viewModel.showsWatchDirectRead {
                 watchDirectReadSection
             }
+            manageSection
             deleteSection
         }
-        .listStyle(.insetGrouped)
+        .insetGroupedListStyle()
         .navigationBarItems(trailing: Button(LocalizedString("Done", comment: "Settings done button"), action: viewModel.didFinish))
     }
 
-    // MARK: - Header
+    // MARK: - Status
 
-    /// Image alone on a clear row, as LibreLoop presents its sensor.
-    private var sensorImageHeader: some View {
+    private var statusSection: some View {
         Section {
-            HStack {
-                Spacer()
-                G6TransmitterImage(
-                    size: 200,
-                    isActive: viewModel.phase == .active,
-                    assetName: viewModel.state.isAnubis ? "anubis" : "G6Transmitter"
-                )
-                Spacer()
+            VStack(spacing: 0) {
+                HStack {
+                    Spacer()
+                    G6TransmitterImage(
+                        size: 150,
+                        isActive: !viewModel.sessionIsOver && viewModel.phase != .noSession && viewModel.phase != .transmitterExpired,
+                        assetName: viewModel.state.isAnubis ? "anubis" : "G6Transmitter"
+                    )
+                    Spacer()
+                }
+                sensorLifecycleRow.padding(.bottom, 8)
             }
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+
+            sensorStatusRow
+            notices
         }
     }
+
+    @ViewBuilder
+    private var sensorLifecycleRow: some View {
+        switch viewModel.phase {
+        case .noSession, .transmitterExpired:
+            HStack {
+                Text(LocalizedString("No sensor session.", comment: "Lifecycle row when no session runs"))
+                    .foregroundColor(.secondary)
+                Spacer()
+            }
+        case .warmup, .active, .expiringSoon, .signalLoss:
+            if let remaining = viewModel.remaining {
+                HStack(alignment: .lastTextBaseline) {
+                    Text(viewModel.phase == .warmup
+                         ? LocalizedString("Warming up:", comment: "Lifecycle row label during warm-up, followed by the remaining time")
+                         : LocalizedString("Sensor expires in:", comment: "Lifecycle row label during the session, followed by the remaining time"))
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    ForEach(Array(Self.remainingComponents(remaining).enumerated()), id: \.offset) { _, component in
+                        Text(component.value)
+                            .font(.system(size: 28)).fontWeight(.heavy)
+                        Text(component.unit)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Self.durationFormatter.string(from: remaining) ?? "")
+            } else {
+                HStack {
+                    Text(viewModel.phase == .warmup
+                         ? LocalizedString("Warming up.", comment: "Lifecycle row during warm-up of unknown length")
+                         : LocalizedString("Sensor start time unknown.", comment: "Lifecycle row when the session start is unknown"))
+                        .foregroundColor(.secondary)
+                    Spacer()
+                }
+            }
+            SwiftUI.ProgressView(value: viewModel.progressFraction)
+                .scaleEffect(x: 1, y: 4, anchor: .center).padding(.top, 7)
+                .tint(viewModel.phase == .expiringSoon ? guidanceColors.warning : nil)
+        case .expired, .failed:
+            HStack {
+                Text(viewModel.phase == .failed
+                     ? LocalizedString("Sensor failed!", comment: "Lifecycle row after a sensor failure")
+                     : LocalizedString("Sensor expired!", comment: "Lifecycle row once the session is over"))
+                    .foregroundColor(guidanceColors.critical)
+                Spacer()
+            }
+            SwiftUI.ProgressView(value: 1)
+                .scaleEffect(x: 1, y: 4, anchor: .center).padding(.top, 7)
+                .tint(guidanceColors.critical)
+        }
+    }
+
+    private static func remainingComponents(_ interval: TimeInterval) -> [(value: String, unit: String)] {
+        let totalMinutes = max(0, Int((interval / 60).rounded(.up)))
+        let days = totalMinutes / (24 * 60)
+        let hours = (totalMinutes % (24 * 60)) / 60
+        let minutes = totalMinutes % 60
+
+        if days > 0 {
+            return [
+                (String(days), LocalizedString("days", comment: "Days unit after a remaining-time number")),
+                (String(hours), LocalizedString("hrs", comment: "Hours unit after a remaining-time number"))
+            ]
+        }
+        if hours > 0 {
+            return [
+                (String(hours), LocalizedString("hrs", comment: "Hours unit after a remaining-time number")),
+                (String(minutes), LocalizedString("min", comment: "Minutes unit after a remaining-time number"))
+            ]
+        }
+        return [(String(minutes), LocalizedString("min remaining", comment: "Minutes unit after a remaining-time number, last unit shown"))]
+    }
+
+    private static let durationFormatter: DateComponentsFormatter = {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.day, .hour, .minute]
+        formatter.unitsStyle = .full
+        formatter.maximumUnitCount = 2
+        return formatter
+    }()
+
+    private struct Status {
+        let icon: String
+        let color: Color
+        let title: String
+        let message: String
+    }
+
+    private var status: Status {
+        switch viewModel.phase {
+        case .noSession:
+            return Status(
+                icon: "plus.circle",
+                color: .secondary,
+                title: LocalizedString("No Sensor", comment: "Status title when no session runs"),
+                message: viewModel.state.passiveModeEnabled
+                    ? LocalizedString("Start a sensor in the Dexcom app to receive glucose readings.", comment: "Status message without a session in passive mode")
+                    : LocalizedString("Start a new sensor to receive glucose readings.", comment: "Status message without a session")
+            )
+        case .warmup:
+            return Status(
+                icon: "hourglass",
+                color: .secondary,
+                title: LocalizedString("Warming Up", comment: "Status title during warm-up"),
+                message: String(format: LocalizedString("Your sensor is warming up. You will not receive alerts, alarms, or glucose readings during the %@ warmup.", comment: "Status message during warmup (1: warmup duration, e.g. 2-hour)"), warmupDurationText)
+            )
+        case .active:
+            return Status(
+                icon: "checkmark.circle.fill",
+                color: .green,
+                title: LocalizedString("Sensor OK", comment: "Status title during a normal session"),
+                message: LocalizedString("Your sensor is functioning normally.", comment: "Status message during a normal session")
+            )
+        case .expiringSoon:
+            return Status(
+                icon: "clock.badge.exclamationmark",
+                color: guidanceColors.warning,
+                title: LocalizedString("Sensor Ending Soon", comment: "Status title in the last 24 hours of a session"),
+                message: LocalizedString("Your sensor session ends within 24 hours. Have a new sensor ready.", comment: "Status message in the last 24 hours of a session")
+            )
+        case .signalLoss:
+            return Status(
+                icon: "antenna.radiowaves.left.and.right.slash",
+                color: guidanceColors.warning,
+                title: LocalizedString("Signal Lost", comment: "Status title after signal loss"),
+                message: LocalizedString("No readings for more than 20 minutes. Keep your phone close to the transmitter.", comment: "Status message after signal loss")
+            )
+        case .expired:
+            return Status(
+                icon: "exclamationmark.triangle.fill",
+                color: guidanceColors.critical,
+                title: LocalizedString("Sensor Expired", comment: "Status title once the session is over"),
+                message: LocalizedString("Replace your sensor now. You will not receive glucose readings until you do.", comment: "Status message once the session is over")
+            )
+        case .failed:
+            return Status(
+                icon: "exclamationmark.triangle.fill",
+                color: guidanceColors.critical,
+                title: LocalizedString("Sensor Failed", comment: "Status title after a sensor failure"),
+                message: LocalizedString("Your sensor has stopped working. Remove it and replace it now; you will not receive glucose readings until you do.", comment: "Status message after a sensor failure")
+            )
+        case .transmitterExpired:
+            return Status(
+                icon: "exclamationmark.triangle.fill",
+                color: guidanceColors.critical,
+                title: LocalizedString("Transmitter Expired", comment: "Status title when the transmitter is past its life"),
+                message: LocalizedString("This transmitter has reached the end of its life and cannot start a new sensor. Pair a new transmitter under Transmitter Details.", comment: "Status message when the transmitter is past its life")
+            )
+        }
+    }
+
+    private var sensorStatusRow: some View {
+        let status = self.status
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: status.icon)
+                .foregroundStyle(status.color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(status.title).fontWeight(.heavy).foregroundStyle(.primary)
+                Text(status.message).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// "2-hour" or "50-minute", for the warm-up message.
+    private var warmupDurationText: String {
+        let minutes = Int((viewModel.state.warmupPeriod / 60).rounded())
+        if minutes % 60 == 0 {
+            return String(format: LocalizedString("%d-hour", comment: "Warmup duration in hours, adjectival (1: hours)"), minutes / 60)
+        }
+        return String(format: LocalizedString("%d-minute", comment: "Warmup duration in minutes, adjectival (1: minutes)"), minutes)
+    }
+
+    // MARK: Notices
+
+    @ViewBuilder
+    private var notices: some View {
+        if viewModel.isSessionStartPending {
+            pending(LocalizedString("Sensor start queued — it is sent the next time the transmitter connects, which can take up to 5 minutes.", comment: "Shown while a session start is waiting for the next connection"))
+        }
+
+        if let stop = viewModel.pendingSessionStop {
+            // Nothing in state changes when the stop becomes delayed, least of
+            // all with no connection, so redraw just past that moment.
+            TimelineView(.explicit([stop.queuedAt.addingTimeInterval(CommandQueue.delayedInterval + 1)])) { context in
+                if stop.isDelayed(now: context.date) {
+                    warning(
+                        title: LocalizedString("Stop Not Sent Yet", comment: "Title shown while a session stop has waited several connection cycles"),
+                        message: LocalizedString("The stop is still waiting for the transmitter, so the session is still running. It is sent as soon as the transmitter connects. Keep your phone close to the transmitter; if its battery is low, it may not connect.", comment: "Shown while a session stop has waited several connection cycles"),
+                        color: guidanceColors.warning
+                    )
+                } else {
+                    pending(LocalizedString("Session stop queued — it is sent the next time the transmitter connects, which can take up to 5 minutes. Readings continue until then.", comment: "Shown while a session stop is waiting for the next connection"))
+                }
+            }
+        }
+
+        ForEach(Array(viewModel.undeliveredCommandNotices.enumerated()), id: \.offset) { _, notice in
+            warning(title: notice.title, message: notice.message, color: guidanceColors.warning)
+        }
+
+        // A stored failure outlives the situation that produced it, so only
+        // show it while nothing is running.
+        if !viewModel.state.hasActiveSession, let failure = viewModel.state.lastSessionStartFailure {
+            warning(
+                title: LocalizedString("Sensor Could Not Start", comment: "Title shown when the last session start failed"),
+                message: failure,
+                color: guidanceColors.warning
+            )
+        }
+
+        // Last, so the session's own status reads first and the battery
+        // explains it underneath. Only a new transmitter fixes it.
+        if viewModel.state.isBatteryVeryLow {
+            warning(
+                title: LocalizedString("Transmitter Battery Very Low", comment: "Settings warning title when the transmitter battery is very low"),
+                message: LocalizedString("Readings may be missing or arrive late, and the transmitter may respond slowly or not at all — including to stopping a session or calibrating. Replace the transmitter as soon as you can, and check your glucose with a fingerstick meter if readings stop.", comment: "Settings banner body when the transmitter battery is very low"),
+                color: guidanceColors.critical
+            )
+        }
+    }
+
+    private func warning(title: String, message: String, color: Color) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).fontWeight(.heavy).foregroundStyle(.primary)
+                Text(message).foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+    }
+
+    private func pending(_ message: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            SwiftUI.ProgressView()
+            Text(message)
+                .foregroundStyle(.secondary)
+            Spacer()
+        }
+    }
+
+    // MARK: - Sensor
+
+    /// Weekday, date and time; `j` follows the user's 12/24-hour setting.
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("EEEMMMdjmm")
+        return formatter
+    }()
 
     private var sensorSection: some View {
-        Section {
-            G6LifecycleBar(
-                phase: viewModel.phase,
-                fraction: viewModel.progressFraction,
-                detail: viewModel.progressDetail
-            )
-            .padding(.vertical, 4)
-
-            if viewModel.isSessionStartPending {
-                Label {
-                    Text(LocalizedString("Sensor start queued — it is sent the next time the transmitter connects, which can take up to 5 minutes.", comment: "Shown while a session start is waiting for the next connection"))
-                        .font(.footnote)
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    ProgressView()
-                }
-            }
-
-            if let stop = viewModel.pendingSessionStop {
-                // Nothing in state changes when the stop becomes delayed,
-                // least of all with no connection, so redraw just past that
-                // moment (isDelayed is strictly after the interval).
-                TimelineView(.explicit([stop.queuedAt.addingTimeInterval(CommandQueue.delayedInterval + 1)])) { context in
-                    if stop.isDelayed(now: context.date) {
-                        Label {
-                            Text(LocalizedString("The stop is still waiting for the transmitter, so the session is still running. It is sent as soon as the transmitter connects. Keep your phone close to the transmitter; if its battery is low, it may not connect.", comment: "Shown while a session stop has waited several connection cycles"))
-                                .font(.footnote)
-                                .fixedSize(horizontal: false, vertical: true)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.orange)
-                        }
-                    } else {
-                        Label {
-                            Text(LocalizedString("Session stop queued — it is sent the next time the transmitter connects, which can take up to 5 minutes. Readings continue until then.", comment: "Shown while a session stop is waiting for the next connection"))
-                                .font(.footnote)
-                                .fixedSize(horizontal: false, vertical: true)
-                        } icon: {
-                            ProgressView()
-                        }
-                    }
-                }
-            }
-
-            ForEach(viewModel.undeliveredCommandNotices, id: \.self) { notice in
-                Label {
-                    Text(notice)
-                        .font(.footnote)
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                }
-            }
-
-            // Only meaningful when nothing is running. A stored failure can
-            // outlive the situation that produced it — it is persisted, so it
-            // survives relaunches and rebuilds — and a warning about not being
-            // able to start a sensor is plainly wrong next to a session that
-            // is warming up.
-            if !viewModel.state.hasActiveSession, let failure = viewModel.state.lastSessionStartFailure {
-                Label {
-                    Text(failure)
-                        .font(.footnote)
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                }
-            }
-
-            // Last, so the session's own status reads first and the battery
-            // explains it underneath.
-            if viewModel.state.isBatteryVeryLow {
-                batteryVeryLowRow
-            }
-        } header: {
-            Text(LocalizedString("Sensor", comment: "Settings section: sensor"))
-        }
-    }
-
-    /// Shown while battery B reads very low; not dismissible, since only a
-    /// new transmitter fixes it.
-    private var batteryVeryLowRow: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "battery.0percent")
-                .font(.title2)
-                .foregroundStyle(.red)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(LocalizedString("Transmitter battery very low", comment: "Settings banner title when the transmitter battery is very low"))
-                    .font(.subheadline.weight(.semibold))
-                Text(LocalizedString("Readings may be missing or arrive late, and the transmitter may respond slowly or not at all — including to stopping a session or calibrating. Replace the transmitter as soon as you can, and check your glucose with a fingerstick meter if readings stop.", comment: "Settings banner body when the transmitter battery is very low"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.vertical, 4)
-        .listRowBackground(Color.red.opacity(0.12))
-    }
-
-    private var lastReadingSection: some View {
-        Section(LocalizedString("Last Reading", comment: "Settings section: last reading")) {
-            if let reading = viewModel.state.latestReading, !viewModel.state.isInWarmup {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(displayGlucosePreference.format(
-                        LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: reading.glucoseMgDL),
-                        includeUnit: false))
-                        .font(.system(size: 44, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(viewModel.isSignalLost ? .secondary : .primary)
-                    Text(displayGlucosePreference.unit.localizedShortUnitString)
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    if let symbol = viewModel.trendSymbol {
-                        Image(systemName: symbol)
-                            .font(.title2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                HStack {
-                    Text(reading.date, style: .relative)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    if let rate = reading.trendRateMgDLPerMinute {
-                        Text(String(format: LocalizedString("%1$@%2$@/min", comment: "Trend rate (1: sign, 2: formatted rate with unit)"),
-                                    rate > 0 ? "+" : "",
-                                    displayGlucosePreference.formatMinuteRate(
-                                        LoopQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: rate),
-                                        includeUnit: false)))
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-                }
-                .font(.footnote)
-
-                if reading.isDisplayOnly {
-                    Label(LocalizedString("Display only", comment: "Reading is display-only, not used for dosing"),
-                          systemImage: "info.circle")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            } else if viewModel.phase == .failed {
-                Text(LocalizedString("No readings — replace the sensor.", comment: "Placeholder when the sensor has failed"))
-                    .foregroundStyle(.secondary)
-            } else if viewModel.phase == .warmup {
-                Text(LocalizedString("Warming up — readings start soon.", comment: "Placeholder during warm-up"))
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(LocalizedString("Waiting for first reading…", comment: "Placeholder before the first reading"))
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    // MARK: - Metadata
-
-    private var metadataSection: some View {
-        Section {
-            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading),
-                                GridItem(.flexible(), alignment: .leading)],
-                      spacing: 14) {
-                metaCell(
-                    LocalizedString("Sensor started", comment: "Metadata label for sensor start"),
-                    viewModel.state.sensorStartDate.map { $0.formatted(date: .abbreviated, time: .shortened) }
+        Section(header: Text(LocalizedString("Sensor", comment: "Settings section: sensor"))) {
+            if viewModel.state.hasActiveSession || viewModel.state.sensorStartDate != nil {
+                LabeledValueView(
+                    label: LocalizedString("Sensor Start", comment: "Row label for the sensor start time"),
+                    value: viewModel.state.hasSessionWithUnknownStart
+                        ? LocalizedString("Unknown", comment: "Value when the session start time is unknown")
+                        : viewModel.state.sensorStartDate.map { Self.timeFormatter.string(from: $0) }
                 )
-                metaCell(
-                    LocalizedString("Session ends", comment: "Metadata label for session end"),
-                    viewModel.state.sensorExpirationDate.map { $0.formatted(date: .abbreviated, time: .shortened) }
+                LabeledValueView(
+                    label: LocalizedString("Sensor Expiration", comment: "Row label for the sensor expiration time"),
+                    value: viewModel.state.hasSessionWithUnknownStart
+                        ? nil
+                        : viewModel.state.sensorExpirationDate.map { Self.timeFormatter.string(from: $0) }
                 )
-                metaCell(
-                    LocalizedString("Transmitter", comment: "Metadata label for transmitter ID"),
-                    viewModel.state.transmitterID
-                )
-                metaCell(
-                    LocalizedString("Sensor code", comment: "Metadata label for sensor code"),
-                    viewModel.state.sensorCode
-                        ?? (viewModel.state.hasActiveSession
-                            ? LocalizedString("Not used", comment: "Value when a session runs without a sensor code")
-                            : nil)
+                LabeledValueView(
+                    label: LocalizedString("Sensor Code", comment: "Row label for the sensor code"),
+                    value: viewModel.state.sensorCode
+                        ?? LocalizedString("Not used", comment: "Value when a session runs without a sensor code")
                 )
             }
-            .padding(.vertical, 4)
-        }
-    }
 
-    private func metaCell(_ label: String, _ value: String?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(value ?? LocalizedString("—", comment: "Placeholder for missing value"))
-                .font(.subheadline.weight(.medium))
-        }
-    }
+            if viewModel.state.isAnubis, !viewModel.state.passiveModeEnabled {
+                navRow(
+                    LocalizedString("Session Length", comment: "Row to session length settings"),
+                    value: String(format: LocalizedString("%d days", comment: "Session length in days (1: days)"), viewModel.state.sensorLifeDays),
+                    action: viewModel.toSensorLifeSettings
+                )
+            }
 
-    // MARK: - Actions
+            if viewModel.state.latestReading != nil {
+                navRow(LocalizedString("Latest Reading", comment: "Row to the latest reading detail"), action: viewModel.toReadingDetail)
+            }
 
-    private var actionsSection: some View {
-        Section {
-            if viewModel.state.passiveModeEnabled {
-                Label(LocalizedString("Sessions and calibrations are managed in the Dexcom app while passive mode is on.", comment: "Explanation replacing the session action buttons in passive mode"), systemImage: "info.circle")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } else if viewModel.canStartSensor {
-                Button {
-                    viewModel.toPlacementGuide()
-                } label: {
-                    Label(LocalizedString("Start New Sensor", comment: "Button to begin a new sensor session"), systemImage: "plus.circle.fill")
-                }
-                .buttonStyle(G6RowButtonStyle())
-                .disabled(viewModel.state.isTransmitterExpired)
-            } else {
-                Button {
-                    viewModel.toCalibration()
-                } label: {
-                    HStack {
-                        Label(LocalizedString("Enter Calibration", comment: "Button to enter a calibration"), systemImage: "drop.fill")
-                        if !viewModel.canCalibrate {
-                            Spacer()
-                            Text(viewModel.state.isInWarmup
-                                 ? LocalizedString("After warm-up", comment: "Why calibration is unavailable during warm-up")
-                                 : LocalizedString("No sensor", comment: "Why calibration is unavailable without a session"))
-                                .font(.footnote)
-                        }
+            if !viewModel.state.passiveModeEnabled {
+                if viewModel.canStartSensor {
+                    Button(action: viewModel.toPlacementGuide) {
+                        Label(LocalizedString("Pair New Sensor", comment: "Button to begin a new sensor session"), systemImage: "plus.circle.fill")
+                            .font(.headline)
                     }
-                }
-                .buttonStyle(G6RowButtonStyle())
-                .disabled(!viewModel.canCalibrate)
-
-                if viewModel.pendingSessionStop != nil {
-                    // Already queued; another tap would only replace it.
-                    Label(LocalizedString("Stopping Sensor Session…", comment: "Disabled row shown while a session stop waits for the transmitter"), systemImage: "stop.circle")
-                        .foregroundStyle(.secondary)
+                    .disabled(viewModel.state.isTransmitterExpired)
                 } else {
-                    Button(role: .destructive) {
-                        showingStopConfirmation = true
-                    } label: {
-                        Label(LocalizedString("Stop Sensor Session", comment: "Button to stop the sensor session"), systemImage: "stop.circle")
-                    }
-                    .confirmationDialog(
-                        LocalizedString("Stop this sensor session?", comment: "Confirmation title for stopping a session"),
-                        isPresented: $showingStopConfirmation,
-                        titleVisibility: .visible
-                    ) {
-                        Button(LocalizedString("Stop Session", comment: "Confirm stop session"), role: .destructive, action: viewModel.stopSensor)
-                    } message: {
-                        Text(LocalizedString("You will stop getting readings until you start a new sensor. A stopped session cannot be restarted.", comment: "Confirmation message for stopping a session"))
+                    stopSessionRow
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var stopSessionRow: some View {
+        if viewModel.pendingSessionStop != nil {
+            // Already queued; another tap would only replace it.
+            HStack {
+                Text(LocalizedString("Stopping Sensor Session…", comment: "Disabled row shown while a session stop waits for the transmitter"))
+                    .foregroundColor(.secondary)
+                Spacer()
+                SwiftUI.ProgressView()
+            }
+        } else {
+            Button(action: { showingStopConfirmation = true }) {
+                Text(LocalizedString("Stop Sensor Session", comment: "Button to stop the sensor session"))
+                    .foregroundColor(guidanceColors.critical)
+            }
+            .confirmationDialog(
+                LocalizedString("Stop this sensor session?", comment: "Confirmation title for stopping a session"),
+                isPresented: $showingStopConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button(LocalizedString("Stop Session", comment: "Confirm stop session"), role: .destructive, action: viewModel.stopSensor)
+            } message: {
+                Text(LocalizedString("You will stop getting readings until you start a new sensor. A stopped session cannot be restarted.", comment: "Confirmation message for stopping a session"))
+            }
+        }
+    }
+
+    // MARK: - Transmitter
+
+    private var transmitterSection: some View {
+        Section(header: Text(LocalizedString("Transmitter", comment: "Settings section: transmitter"))) {
+            copyableRow(
+                label: LocalizedString("Transmitter ID", comment: "Row label for the transmitter ID"),
+                value: viewModel.state.transmitterID
+            )
+            if let batteryLevel = viewModel.batteryLevelText {
+                navRow(
+                    LocalizedString("Battery", comment: "Row to transmitter battery details"),
+                    value: batteryLevel,
+                    valueColor: viewModel.state.isBatteryVeryLow ? guidanceColors.critical : nil,
+                    action: viewModel.toBatteryDetails
+                )
+            }
+            navRow(LocalizedString("Transmitter Details", comment: "Row to transmitter details"), action: viewModel.toTransmitterDetails)
+        }
+    }
+
+    /// Copies on tap and confirms briefly in place.
+    private func copyableRow(label: String, value: String) -> some View {
+        Button(action: {
+            UIPasteboard.general.string = value
+            withAnimation { copiedValue = value }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                withAnimation {
+                    if copiedValue == value {
+                        copiedValue = nil
                     }
                 }
             }
+        }) {
+            HStack {
+                Text(label)
+                    .foregroundColor(.primary)
+                Spacer()
+                if copiedValue == value {
+                    Text(LocalizedString("Copied", comment: "Confirmation shown briefly after copying a settings value"))
+                        .foregroundColor(.secondary)
+                } else {
+                    Text(value)
+                        .foregroundColor(.secondary)
+                    Image(systemName: "doc.on.doc")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+        .contextMenu {
+            Button(action: { UIPasteboard.general.string = value }) {
+                Label(LocalizedString("Copy", comment: "Context menu action to copy a settings value"), systemImage: "doc.on.doc")
+            }
+        }
+    }
+
+    // MARK: - Calibration
+
+    private var calibrationSection: some View {
+        Section {
+            Button(action: viewModel.toCalibration) {
+                HStack {
+                    Text(LocalizedString("Calibrate", comment: "Button to enter a calibration"))
+                    if !viewModel.canCalibrate {
+                        Spacer()
+                        Text(viewModel.state.isInWarmup
+                             ? LocalizedString("After warm-up", comment: "Why calibration is unavailable during warm-up")
+                             : LocalizedString("No sensor", comment: "Why calibration is unavailable without a session"))
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+            .disabled(!viewModel.canCalibrate)
+        } header: {
+            Text(LocalizedString("Calibration", comment: "Settings section: calibration"))
         } footer: {
-            if viewModel.state.isInWarmup, !viewModel.state.passiveModeEnabled {
+            if viewModel.state.isInWarmup {
                 Text(LocalizedString("Calibration becomes available once warm-up finishes. Do not make insulin decisions from early readings — use a fingerstick meter and follow your care team's guidance.", comment: "Footer explaining warm-up restrictions"))
             }
         }
     }
 
-    // MARK: - Details
+    // MARK: - Dexcom Share
 
-    private var detailsSection: some View {
-        Section {
-            if viewModel.state.latestReading != nil {
-                navRow(LocalizedString("Latest Reading", comment: "Row to the latest reading detail"), "drop.circle", viewModel.toReadingDetail)
-            }
-
-            navRow(LocalizedString("Transmitter Details", comment: "Row to transmitter details"), "cpu", viewModel.toTransmitterDetails)
-
-            if let batteryLevel = viewModel.batteryLevelText {
-                Button(action: viewModel.toBatteryDetails) {
-                    HStack {
-                        Label(LocalizedString("Battery", comment: "Row to transmitter battery details"), systemImage: "battery.75")
-                        Spacer()
-                        Text(batteryLevel)
-                            .foregroundColor(.secondary)
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
-                    }
-                }
-                .buttonStyle(G6RowButtonStyle())
-            }
-
-            if viewModel.state.isAnubis, !viewModel.state.passiveModeEnabled {
-                navRow(LocalizedString("Session Length", comment: "Row to session length settings"), "calendar", viewModel.toSensorLifeSettings)
-            }
-
-            navRow(LocalizedString("Dexcom Share Upload", comment: "Row to Share upload settings"), "icloud.and.arrow.up", viewModel.toShareUpload)
-            navRow(LocalizedString("How to Apply a Sensor", comment: "Row to the placement guide"), "questionmark.circle", viewModel.toPlacementGuide)
+    private var shareSection: some View {
+        Section(header: Text(LocalizedString("Dexcom Share", comment: "Settings section: Dexcom Share"))) {
+            navRow(
+                LocalizedString("Upload to Dexcom Share", comment: "Row to Share upload settings"),
+                value: viewModel.state.shareUploadEnabled
+                    ? LocalizedString("On", comment: "Value when Share upload is on")
+                    : LocalizedString("Off", comment: "Value when Share upload is off"),
+                action: viewModel.toShareUpload
+            )
         }
     }
 
-    private func navRow(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+    /// A row that pushes a detail screen, drawn like a NavigationLink.
+    private func navRow(_ title: String, value: String? = nil, valueColor: Color? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                Label(title, systemImage: symbol)
+                Text(title)
                 Spacer()
-                Image(systemName: "chevron.right")
+                if let value = value {
+                    Text(value)
+                        .foregroundColor(valueColor ?? .secondary)
+                }
+                Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
                     .accessibilityHidden(true)
             }
         }
-        // A plain .foregroundStyle(.primary) here would override the system's
-        // disabled dimming; the style defers to the environment instead.
+        // An explicit .primary would override the system's disabled dimming.
         .buttonStyle(G6RowButtonStyle())
     }
 
@@ -682,28 +780,41 @@ struct G6SettingsView: View {
         }
     }
 
+    // MARK: - Manage
+
+    private var manageSection: some View {
+        Section {
+            if viewModel.state.passiveModeEnabled {
+                Text(LocalizedString("Sessions and calibrations are managed in the Dexcom app while passive mode is on.", comment: "Explanation replacing the session action buttons in passive mode"))
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
+
+            Button(LocalizedString("How to Apply a Sensor", comment: "Row to the placement guide"), action: viewModel.toPlacementGuide)
+        } header: {
+            Text(LocalizedString("Manage", comment: "Settings section: manage"))
+        }
+    }
+
     // MARK: - Delete
 
     private var deleteSection: some View {
         Section {
-            Button(role: .destructive) {
-                showingDeleteConfirmation = true
-            } label: {
-                Text(LocalizedString("Remove CGM from App", comment: "Button to delete the CGM manager"))
-                    .frame(maxWidth: .infinity)
+            Button(action: { showingDeleteConfirmation = true }) {
+                Text(LocalizedString("Delete CGM", comment: "Button to delete the CGM manager"))
+                    .foregroundColor(guidanceColors.critical)
             }
             .confirmationDialog(
-                LocalizedString("Remove this CGM?", comment: "Confirmation title for removing the CGM"),
+                LocalizedString("Delete this CGM?", comment: "Confirmation title for deleting the CGM"),
                 isPresented: $showingDeleteConfirmation,
                 titleVisibility: .visible
             ) {
-                Button(LocalizedString("Remove CGM", comment: "Confirm CGM removal"), role: .destructive, action: viewModel.didRequestDeletion)
+                Button(LocalizedString("Delete CGM", comment: "Confirm CGM deletion"), role: .destructive, action: viewModel.didRequestDeletion)
             } message: {
                 Text(LocalizedString("This app will stop reading from your transmitter. Your sensor session keeps running on the transmitter itself.", comment: "Confirmation message for removing the CGM"))
             }
         } footer: {
             Text(LocalizedString("“Dexcom”, “G6”, and “ONE” are trademarks of Dexcom, Inc., used here only to describe which devices are compatible. This app is not made by or endorsed by Dexcom.", comment: "Trademark attribution footer"))
-                .font(.footnote)
         }
     }
 }

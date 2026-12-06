@@ -74,7 +74,7 @@ enum G6Alert: String, CaseIterable {
         case .sensorExpiringImminently:
             return LocalizedString("Sensor expires in 2 hours", comment: "Alert title for sensor expiring soon")
         case .sensorExpired:
-            return LocalizedString("Sensor session ended", comment: "Alert title for expired sensor")
+            return LocalizedString("Sensor expired", comment: "Alert title for expired sensor")
         case .sensorFailed:
             return LocalizedString("Sensor failed", comment: "Alert title for failed sensor")
         case .signalLoss:
@@ -105,7 +105,7 @@ enum G6Alert: String, CaseIterable {
         case .sensorExpiringImminently:
             return LocalizedString("Your sensor session ends in about 2 hours. Change your sensor soon to avoid a gap in readings.", comment: "Alert body for sensor expiring soon")
         case .sensorExpired:
-            return LocalizedString("Your sensor session ended. No new readings will arrive. Start a new sensor when you are ready.", comment: "Alert body for expired sensor")
+            return LocalizedString("Your sensor reached the end of its session length. Replace the sensor. Readings can continue until the transmitter ends the session or you stop it.", comment: "Alert body for expired sensor")
         case .sensorFailed:
             return LocalizedString("Your sensor stopped working and does not send readings. Remove it and start a new sensor. Until then, measure your glucose with a fingerstick meter.", comment: "Alert body for failed sensor")
         case .signalLoss:

@@ -57,7 +57,6 @@
 		E1DC8ACFCF197FAEEF58DD9E /* HKUnit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C199CCC759EB31B7459FAF02 /* HKUnit.swift */; };
 		E5928066DDD984FCE765E888 /* G6PackageScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F8E7A171900BF409A482908 /* G6PackageScannerView.swift */; };
 		EE9148D1635A031059CB0474 /* OSLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B2202DFC274BBEC075ADF5E /* OSLog.swift */; };
-		F3BF96B43DC44EAB997C9556 /* G6ReadingDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9773F6BB69F46104A715B09 /* G6ReadingDetailView.swift */; };
 		F5B695198564172CA054D830 /* LoopKitUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 93F66577CA895DC0539B94DB /* LoopKitUI.framework */; };
 		FA9106AB5377CAD532780698 /* OSLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B2202DFC274BBEC075ADF5E /* OSLog.swift */; };
 		FEA4B838EC788952378A96BE /* Locked.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3695593AE5C331A21B37C828 /* Locked.swift */; };
@@ -136,7 +135,6 @@
 		DAF739DBBA35C93627B2A12C /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		DB76778EA2C3FE465AE8FC8F /* G6SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = G6SettingsView.swift; path = Views/G6SettingsView.swift; sourceTree = "<group>"; };
 		E067B8007DAFB29BE2F03F48 /* HKUnit.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HKUnit.swift; sourceTree = "<group>"; };
-		E9773F6BB69F46104A715B09 /* G6ReadingDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = G6ReadingDetailView.swift; path = Views/G6ReadingDetailView.swift; sourceTree = "<group>"; };
 		F95502372EC14A32117B5F92 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 /* End PBXFileReference section */
 
@@ -238,7 +236,6 @@
 				BC82866E887A9C466610864B /* G6Graphics.swift */,
 				6BCCCBFAEC5AC32DCB17C0E0 /* G6OnboardingViews.swift */,
 				7F8E7A171900BF409A482908 /* G6PackageScannerView.swift */,
-				E9773F6BB69F46104A715B09 /* G6ReadingDetailView.swift */,
 				DB76778EA2C3FE465AE8FC8F /* G6SettingsView.swift */,
 				8C69491E1F3F7F01BACF348A /* Localizable.xcstrings */,
 				DAF739DBBA35C93627B2A12C /* Assets.xcassets */,
@@ -512,7 +509,6 @@
 				3A7D53148400D95D5EBE9B20 /* G6Graphics.swift in Sources */,
 				DA3B54D9184C892B5F9A7B96 /* G6OnboardingViews.swift in Sources */,
 				E5928066DDD984FCE765E888 /* G6PackageScannerView.swift in Sources */,
-				F3BF96B43DC44EAB997C9556 /* G6ReadingDetailView.swift in Sources */,
 				9D23800E9E278C62602AAF06 /* G6SettingsView.swift in Sources */,
 				8587D2CC46C9C9CB94B2D3FA /* HKUnit.swift in Sources */,
 			);

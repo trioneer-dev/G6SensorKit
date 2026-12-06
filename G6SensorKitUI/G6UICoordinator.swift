@@ -34,7 +34,6 @@ enum G6UIScreen {
     case batteryDetails
     case sensorLifeSettings
     case shareUpload
-    case readingDetail
 
     /// Persisted resume marker for onboarding screens.
     var setupStep: G6SetupStep? {
@@ -449,7 +448,6 @@ public class G6UICoordinator: UINavigationController, CGMManagerOnboarding, Comp
                         toBatteryDetails: { [weak self] in self?.navigateTo(.batteryDetails) },
                         toSensorLifeSettings: { [weak self] in self?.navigateTo(.sensorLifeSettings) },
                         toShareUpload: { [weak self] in self?.navigateTo(.shareUpload) },
-                        toReadingDetail: { [weak self] in self?.navigateTo(.readingDetail) },
                         toPlacementGuide: { [weak self] in self?.navigateTo(.placementGuide) },
                         didRequestDeletion: { [weak self] in self?.deleteCGM() },
                         didFinish: { [weak self] in
@@ -471,18 +469,6 @@ public class G6UICoordinator: UINavigationController, CGMManagerOnboarding, Comp
                     didSubmit: { [weak self] in self?.popViewController(animated: true) }
                 ),
                 title: LocalizedString("Calibration", comment: "Navigation title for calibration")
-            )
-
-        case .readingDetail:
-            guard let cgmManager = cgmManager, let reading = cgmManager.state.latestReading else {
-                return UIViewController()
-            }
-            return hostingController(
-                rootView: G6ReadingDetailView(
-                    reading: reading,
-                    deviceModel: cgmManager.state.deviceModel,
-                    transmitterID: cgmManager.state.transmitterID
-                )
             )
 
         case .transmitterDetails:

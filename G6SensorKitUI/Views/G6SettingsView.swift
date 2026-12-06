@@ -24,7 +24,6 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
     let toBatteryDetails: () -> Void
     let toSensorLifeSettings: () -> Void
     let toShareUpload: () -> Void
-    let toReadingDetail: () -> Void
     let toPlacementGuide: () -> Void
     let didRequestDeletion: () -> Void
     let didFinish: () -> Void
@@ -38,7 +37,6 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         toBatteryDetails: @escaping () -> Void,
         toSensorLifeSettings: @escaping () -> Void,
         toShareUpload: @escaping () -> Void,
-        toReadingDetail: @escaping () -> Void,
         toPlacementGuide: @escaping () -> Void,
         didRequestDeletion: @escaping () -> Void,
         didFinish: @escaping () -> Void
@@ -50,7 +48,6 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         self.toBatteryDetails = toBatteryDetails
         self.toSensorLifeSettings = toSensorLifeSettings
         self.toShareUpload = toShareUpload
-        self.toReadingDetail = toReadingDetail
         self.toPlacementGuide = toPlacementGuide
         self.didRequestDeletion = didRequestDeletion
         self.didFinish = didFinish
@@ -573,10 +570,6 @@ struct G6SettingsView: View {
                     value: String(format: LocalizedString("%d days", comment: "Session length in days (1: days)"), viewModel.state.sensorLifeDays),
                     action: viewModel.toSensorLifeSettings
                 )
-            }
-
-            if viewModel.state.latestReading != nil {
-                navRow(LocalizedString("Latest Reading", comment: "Row to the latest reading detail"), action: viewModel.toReadingDetail)
             }
 
             if !viewModel.state.passiveModeEnabled {

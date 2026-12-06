@@ -44,7 +44,6 @@
 		8B27DD02EF3DD9AF37ACA91B /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 2803D463F94F749B9B4C4480 /* Localizable.xcstrings */; };
 		9068DC2E9303B2620EC57AF2 /* G6AlertEvaluator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BFF9D322E96EE881F0910FD /* G6AlertEvaluator.swift */; };
 		9068DD5A9EB5430807D21AE5 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F95502372EC14A32117B5F92 /* Foundation.framework */; };
-		934EFF804E6452CD19F40C04 /* G6CalibrationGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14F99764DE6442A33728920B /* G6CalibrationGuideView.swift */; };
 		9D23800E9E278C62602AAF06 /* G6SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB76778EA2C3FE465AE8FC8F /* G6SettingsView.swift */; };
 		ABC18A66F55CAC750FAAA781 /* TimeInterval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ED9872057F9AB73CCE989CF /* TimeInterval.swift */; };
 		AD55C405E3877C5843955964 /* G6CGMManagerState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 650CB121B3A64293DDF66491 /* G6CGMManagerState.swift */; };
@@ -101,7 +100,6 @@
 
 /* Begin PBXFileReference section */
 		0AF5442829113E6F3F5C8B50 /* G6SensorKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; name = G6SensorKit.framework; path = G6SensorKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		14F99764DE6442A33728920B /* G6CalibrationGuideView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = G6CalibrationGuideView.swift; path = Views/G6CalibrationGuideView.swift; sourceTree = "<group>"; };
 		1B0799EB2EDF3A7864F7C5C2 /* LoopKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = LoopKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		2803D463F94F749B9B4C4480 /* Localizable.xcstrings */ = {isa = PBXFileReference; includeInIndex = 1; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		2AB56C95B7CD81513D98B212 /* G6CGMManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = G6CGMManager.swift; sourceTree = "<group>"; };
@@ -228,7 +226,6 @@
 				60451EC9CB88AAED72C7B4C0 /* G6UICoordinator.swift */,
 				4847E689C846CC527559717B /* LocalizedString.swift */,
 				6D5C11477C372E423D1838A5 /* G6ApplySensorViews.swift */,
-				14F99764DE6442A33728920B /* G6CalibrationGuideView.swift */,
 				ABB63314B843491AD67FAFB8 /* G6DetailViews.swift */,
 				BC82866E887A9C466610864B /* G6Graphics.swift */,
 				6BCCCBFAEC5AC32DCB17C0E0 /* G6OnboardingViews.swift */,
@@ -499,7 +496,6 @@
 				77CD64A55933B10835781892 /* G6UICoordinator.swift in Sources */,
 				405A216F8D1752F1421D4887 /* LocalizedString.swift in Sources */,
 				85D8C77F66A1FF1AF57A8F17 /* G6ApplySensorViews.swift in Sources */,
-				934EFF804E6452CD19F40C04 /* G6CalibrationGuideView.swift in Sources */,
 				D48D98C13312034AB8C11BA8 /* G6DetailViews.swift in Sources */,
 				3A7D53148400D95D5EBE9B20 /* G6Graphics.swift in Sources */,
 				DA3B54D9184C892B5F9A7B96 /* G6OnboardingViews.swift in Sources */,

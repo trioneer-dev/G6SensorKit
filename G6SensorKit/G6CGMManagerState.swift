@@ -118,6 +118,9 @@ public struct G6CGMManagerState: RawRepresentable {
     /// its watch only while it is on.
     public var watchDirectReadEnabled = false
 
+    /// Whether the calibration advice was read through to the entry page.
+    public var calibrationAdviceSeen = false
+
     // MARK: - Battery
 
     /// Last battery read of the current transmitter; nil until read or after
@@ -255,6 +258,7 @@ public struct G6CGMManagerState: RawRepresentable {
 
         configuredByAnotherController = rawValue["configuredByAnotherController"] as? Bool ?? false
         watchDirectReadEnabled = rawValue["watchDirectReadEnabled"] as? Bool ?? false
+        calibrationAdviceSeen = rawValue["calibrationAdviceSeen"] as? Bool ?? false
     }
 
     public var rawValue: RawValue {
@@ -291,6 +295,9 @@ public struct G6CGMManagerState: RawRepresentable {
         }
         if watchDirectReadEnabled {
             raw["watchDirectReadEnabled"] = true
+        }
+        if calibrationAdviceSeen {
+            raw["calibrationAdviceSeen"] = true
         }
         raw["setupStep"] = setupStep?.rawValue
         if !pendingCommands.isEmpty {
@@ -690,6 +697,7 @@ extension G6CGMManagerState: Equatable {
             && lhs.battery == rhs.battery
             && lhs.configuredByAnotherController == rhs.configuredByAnotherController
             && lhs.watchDirectReadEnabled == rhs.watchDirectReadEnabled
+            && lhs.calibrationAdviceSeen == rhs.calibrationAdviceSeen
             && NSArray(array: lhs.pendingCommands) == NSArray(array: rhs.pendingCommands)
     }
 }

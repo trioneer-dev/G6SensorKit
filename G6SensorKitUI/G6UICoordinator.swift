@@ -29,7 +29,6 @@ enum G6UIScreen {
 
     // Settings
     case settings
-    case calibration
     case transmitterDetails
     case batteryDetails
     case sensorLifeSettings
@@ -442,7 +441,6 @@ public class G6UICoordinator: UINavigationController, CGMManagerOnboarding, Comp
                 rootView: G6SettingsView(
                     viewModel: G6SettingsViewModel(
                         cgmManager: cgmManager,
-                        toCalibration: { [weak self] in self?.navigateTo(.calibration) },
                         toTransmitterDetails: { [weak self] in self?.navigateTo(.transmitterDetails) },
                         toBatteryDetails: { [weak self] in self?.navigateTo(.batteryDetails) },
                         toSensorLifeSettings: { [weak self] in self?.navigateTo(.sensorLifeSettings) },
@@ -455,18 +453,6 @@ public class G6UICoordinator: UINavigationController, CGMManagerOnboarding, Comp
                     )
                 ),
                 title: LocalizedString("Dexcom G6 / ONE", comment: "Navigation title for settings")
-            )
-
-        case .calibration:
-            guard let cgmManager = cgmManager else {
-                return UIViewController()
-            }
-            return hostingController(
-                rootView: G6CalibrationView(
-                    cgmManager: cgmManager,
-                    didSubmit: { [weak self] in self?.popViewController(animated: true) }
-                ),
-                title: LocalizedString("Calibration", comment: "Navigation title for calibration")
             )
 
         case .transmitterDetails:

@@ -17,9 +17,8 @@ import G6SensorCore
 
 final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
 
-    private let cgmManager: G6CGMManager
+    let cgmManager: G6CGMManager
 
-    let toCalibration: () -> Void
     let toTransmitterDetails: () -> Void
     let toBatteryDetails: () -> Void
     let toSensorLifeSettings: () -> Void
@@ -31,7 +30,6 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
 
     init(
         cgmManager: G6CGMManager,
-        toCalibration: @escaping () -> Void,
         toTransmitterDetails: @escaping () -> Void,
         toBatteryDetails: @escaping () -> Void,
         toSensorLifeSettings: @escaping () -> Void,
@@ -41,7 +39,6 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
     ) {
         self.cgmManager = cgmManager
         state = cgmManager.state
-        self.toCalibration = toCalibration
         self.toTransmitterDetails = toTransmitterDetails
         self.toBatteryDetails = toBatteryDetails
         self.toSensorLifeSettings = toSensorLifeSettings
@@ -156,6 +153,16 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         return GlucoseTrend(rawValue: arrow.rawValue)
     }
 
+    /// A calibration in the queue that the app did not send yet.
+    var pendingCalibration: (mgdl: Double, enteredAt: Date)? {
+        for raw in state.pendingCommands {
+            if case let .calibrateSensor(mgdl, date)? = Command(rawValue: raw) {
+                return (mgdl, date)
+            }
+        }
+        return nil
+    }
+
     var canCalibrate: Bool {
         state.sensorStartDate != nil && !state.isInWarmup
     }
@@ -263,6 +270,7 @@ struct G6SettingsView: View {
     @State private var showingStopConfirmation = false
     @State private var showingDeleteConfirmation = false
     @State private var showingWatchConfirmation = false
+    @State private var showingCalibration = false
     @State private var copiedValue: String?
 
     var body: some View {
@@ -814,7 +822,20 @@ struct G6SettingsView: View {
 
     private var calibrationSection: some View {
         Section {
-            Button(action: viewModel.toCalibration) {
+            if let pending = viewModel.pendingCalibration {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(LocalizedString("Pending Calibration", comment: "Row label for a calibration the app did not send yet"))
+                        Spacer()
+                        Text(displayGlucosePreference.format(LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: pending.mgdl)))
+                            .foregroundColor(.secondary)
+                    }
+                    Text(String(format: LocalizedString("Entered at %@. The app sends it when the transmitter connects.", comment: "Pending calibration detail (1: time entered)"), DateFormatter.localizedString(from: pending.enteredAt, dateStyle: .none, timeStyle: .short)))
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
+            }
+            Button(action: { showingCalibration = true }) {
                 HStack {
                     Text(LocalizedString("Calibrate", comment: "Button to enter a calibration"))
                     if !viewModel.canCalibrate {
@@ -827,6 +848,9 @@ struct G6SettingsView: View {
                 }
             }
             .disabled(!viewModel.canCalibrate)
+            .sheet(isPresented: $showingCalibration) {
+                G6CalibrationFlowView(cgmManager: viewModel.cgmManager)
+            }
         } header: {
             Text(LocalizedString("Calibration", comment: "Settings section: calibration"))
         } footer: {

@@ -285,7 +285,6 @@ struct G6SettingsView: View {
             if viewModel.showsWatchDirectRead {
                 watchDirectReadSection
             }
-            manageSection
             deleteSection
         }
         .insetGroupedListStyle()
@@ -734,6 +733,10 @@ struct G6SettingsView: View {
                 } else {
                     stopSessionRow
                 }
+            } else {
+                Text(LocalizedString("In passive mode, you manage sessions and calibrations in the Dexcom app.", comment: "Explanation replacing the session action buttons in passive mode"))
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
             }
         }
     }
@@ -924,21 +927,6 @@ struct G6SettingsView: View {
             return LocalizedString("The watch will use the channel of the Dexcom app. Do not connect the Dexcom app to this transmitter while the watch reads it.", comment: "Warning before the watch takes the phone app Bluetooth slot")
         case .anubisExtra:
             return LocalizedString("The watch will use the extra channel of Anubis transmitters. This channel is still in test. If the watch stops getting readings, turn this off.", comment: "Warning before the watch takes the Anubis extra Bluetooth slot")
-        }
-    }
-
-    // MARK: - Manage
-
-    private var manageSection: some View {
-        Section {
-            if viewModel.state.passiveModeEnabled {
-                Text(LocalizedString("In passive mode, you manage sessions and calibrations in the Dexcom app.", comment: "Explanation replacing the session action buttons in passive mode"))
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-            }
-
-        } header: {
-            Text(LocalizedString("Manage", comment: "Settings section: manage"))
         }
     }
 

@@ -145,6 +145,7 @@ public final class G6CGMManager: CGMManager {
 
     public init(state: G6CGMManagerState) {
         self.lockedState = Locked(state)
+        self.lockedLogDeviceID = Locked(state.transmitterID)
         lockedCommandQueue.mutate { $0 = CommandQueue(rawValues: state.pendingCommands) }
         startSession()
     }
@@ -162,6 +163,7 @@ public final class G6CGMManager: CGMManager {
         }
 
         self.lockedState = Locked(state)
+        self.lockedLogDeviceID = Locked(state.transmitterID)
         lockedCommandQueue.mutate { $0 = CommandQueue(rawValues: state.pendingCommands) }
         startSession()
     }
@@ -180,7 +182,31 @@ public final class G6CGMManager: CGMManager {
         }
         set {
             delegate.delegate = newValue
+            if newValue != nil {
+                attachLogSink()
+            }
         }
+    }
+
+    /// The transmitter ID for host log lines. The log sink must not read
+    /// `state`: a line logged inside `mutateState` would take its lock again.
+    private let lockedLogDeviceID: Locked<String>
+
+    /// Sends every log line to the host's device log, as G7SensorKit does.
+    private func attachLogSink() {
+        G6Logger.shared.attach(owner: self) { [weak self] category, level, message in
+            guard let self else {
+                return
+            }
+            self.cgmManagerDelegate?.deviceManager(
+                self,
+                logEventForDeviceIdentifier: self.lockedLogDeviceID.value,
+                type: level == .error ? .error : .connection,
+                message: "[\(category)] \(message)",
+                completion: nil
+            )
+        }
+        logStateSnapshot()
     }
 
     public var delegateQueue: DispatchQueue! {
@@ -223,6 +249,10 @@ public final class G6CGMManager: CGMManager {
             state.clearResolvedUndeliveredCommands()
         }
 
+        if newValue.transmitterID != oldValue.transmitterID {
+            lockedLogDeviceID.value = newValue.transmitterID
+        }
+
         if newValue != oldValue {
             notifyDelegateOfStateChange()
             notifyObservers()
@@ -259,14 +289,14 @@ public final class G6CGMManager: CGMManager {
         }
     }
 
-    /// Records a setup-flow event, so an exported log explains what the user
-    /// did as well as what the radio did.
+    /// Records a setup-flow event, so the log explains what the user did as
+    /// well as what the radio did.
     public func logSetupEvent(_ message: String) {
         log.default("Setup: %{public}@", message)
     }
 
-    /// Writes the current configuration into the log, so an exported file
-    /// explains the state the traffic came from.
+    /// Writes the current configuration into the log, so the log explains
+    /// the state the traffic came from.
     public func logStateSnapshot() {
         log.default("State snapshot: %{public}@", debugDescription)
     }

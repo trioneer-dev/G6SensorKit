@@ -35,7 +35,7 @@ extension OSLog {
 
     private func log(_ message: StaticString, type: OSLogType, _ args: [CVarArg]) {
         let rendered = render(message, args)
-        mirrorToFile(rendered, type: type)
+        forwardToHost(rendered, type: type)
 
         switch args.count {
         case 0:
@@ -63,7 +63,7 @@ extension OSLog {
         }
     }
 
-    /// Category this logger was created with, so file lines can be attributed.
+    /// Category this logger was created with, so host log lines can be attributed.
     /// OSLog does not expose it, so it is captured on init.
     private static let categoriesLock = NSLock()
     private static var categories: [ObjectIdentifier: String] = [:]
@@ -83,14 +83,14 @@ extension OSLog {
         return args.isEmpty ? template : String(format: template, arguments: args)
     }
 
-    /// Mirrors every OSLog line into the exportable file log.
-    private func mirrorToFile(_ rendered: String, type: OSLogType) {
-        let level: String
+    /// Forwards every OSLog line to the host's device log.
+    private func forwardToHost(_ rendered: String, type: OSLogType) {
+        let level: G6Logger.Level
         switch type {
-        case .debug: level = "DEBUG"
-        case .info: level = "INFO"
-        case .error, .fault: level = "ERROR"
-        default: level = "DEFAULT"
+        case .debug: level = .debug
+        case .info: level = .info
+        case .error, .fault: level = .error
+        default: level = .default
         }
 
         G6Logger.shared.write(category: loggerCategory, level: level, message: rendered)

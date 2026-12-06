@@ -904,7 +904,6 @@ struct G6PairingView: View {
     @StateObject private var viewModel: G6PairingViewModel
     let didContinue: () -> Void
 
-    @State private var showingLogShare = false
 
     init(manager: G6CGMManager?, didContinue: @escaping () -> Void) {
         _viewModel = StateObject(wrappedValue: G6PairingViewModel(cgmManager: manager))
@@ -964,16 +963,6 @@ struct G6PairingView: View {
                                 ? LocalizedString("Check that the Dexcom app is installed and connected to this transmitter, that the transmitter ID is exactly right, and that your phone is next to it. Bluetooth must be on.", comment: "Pairing troubleshooting body in passive mode")
                                 : LocalizedString("Check that the Dexcom app is not connected to this transmitter, that the transmitter ID is exactly right, and that your phone is next to it. Bluetooth must be on.", comment: "Pairing troubleshooting body")
                         )
-
-                        Button {
-                            showingLogShare = true
-                        } label: {
-                            Label(LocalizedString("Share Logs", comment: "Row to export the log files"), systemImage: "square.and.arrow.up")
-                                .font(.subheadline)
-                        }
-                        .sheet(isPresented: $showingLogShare) {
-                            G6ActivityViewController(activityItems: G6Logger.shared.debugLogURLs())
-                        }
                     }
                 }
                 .padding()

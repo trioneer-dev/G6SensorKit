@@ -265,13 +265,6 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         cgmManager.enqueue(.stopSensor(at: Date()), notifyIfUndelivered: true)
     }
 
-    /// Current and previous log files. The manager's state is written out
-    /// first so the export carries the configuration alongside the traffic.
-    func logFilesForExport() -> [URL] {
-        cgmManager.logStateSnapshot()
-        return G6Logger.shared.debugLogURLs()
-    }
-
     static func durationText(_ interval: TimeInterval) -> String {
         let total = max(0, Int(interval))
         let days = total / 86400
@@ -294,7 +287,6 @@ struct G6SettingsView: View {
     @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
 
     @State private var showingStopConfirmation = false
-    @State private var showingLogShare = false
     @State private var showingDeleteConfirmation = false
     @State private var showingWatchConfirmation = false
 
@@ -627,16 +619,6 @@ struct G6SettingsView: View {
 
             navRow(LocalizedString("Dexcom Share Upload", comment: "Row to Share upload settings"), "icloud.and.arrow.up", viewModel.toShareUpload)
             navRow(LocalizedString("How to Apply a Sensor", comment: "Row to the placement guide"), "questionmark.circle", viewModel.toPlacementGuide)
-
-            Button {
-                showingLogShare = true
-            } label: {
-                Label(LocalizedString("Share Logs", comment: "Row to export the log files"), systemImage: "square.and.arrow.up")
-            }
-            .buttonStyle(G6RowButtonStyle())
-            .sheet(isPresented: $showingLogShare) {
-                G6ActivityViewController(activityItems: viewModel.logFilesForExport())
-            }
         }
     }
 

@@ -930,7 +930,7 @@ struct G6SensorLifeSettingsView: View {
                             end.formatted(date: .abbreviated, time: .shortened)
                         ))
                     }
-                    Text(LocalizedString("Modified transmitters can keep a sensor running after the standard 10 days. This setting only changes when this app ends the session. It does not change the accuracy of the sensor. Sensor readings can drift when you wear a sensor longer. If a reading does not match how you feel, compare it with a fingerstick meter.", comment: "Footer explaining extended session length and its accuracy caveat"))
+                    Text(LocalizedString("Modified transmitters can keep a sensor running after the standard 10 days. This length sets when this app shows your sensor as expired and sends the expiry alerts. It does not stop the session on the transmitter. If the transmitter keeps the session running, this app keeps getting readings and keeps using them. To end the session, use Stop Sensor Session. Sensor readings can drift when you wear a sensor longer. If a reading does not match how you feel, compare it with a fingerstick meter.", comment: "Footer explaining extended session length and its accuracy caveat"))
                 }
             }
 
@@ -954,7 +954,7 @@ struct G6SensorLifeSettingsView: View {
         } message: {
             if let end = endDate(for: days) {
                 Text(String(
-                    format: LocalizedString("With %1$@, your current sensor ended on %2$@. The app shows it as expired and sends its expiry alerts immediately.", comment: "Confirmation message when a shorter session length ends the current sensor (1: length in days, 2: end date)"),
+                    format: LocalizedString("With %1$@, your current sensor ended on %2$@. The app shows it as expired and sends its expiry alerts immediately. The session on the transmitter continues until you stop it.", comment: "Confirmation message when a shorter session length ends the current sensor (1: length in days, 2: end date)"),
                     daysText(days),
                     end.formatted(date: .abbreviated, time: .shortened)
                 ))

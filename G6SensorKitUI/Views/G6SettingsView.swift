@@ -98,9 +98,10 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         return Date().timeIntervalSince(date) > .minutes(20)
     }
 
-    /// Session over and the sensor needs replacing.
+    /// No more readings to show. An expired session can still send readings,
+    /// for example on a modified transmitter with a longer session length.
     var sessionIsOver: Bool {
-        phase == .expired || phase == .failed
+        phase == .failed || (phase == .expired && isSignalLost)
     }
 
     /// Warm-up shows warm-up progress; otherwise progress through the session.
@@ -572,7 +573,9 @@ struct G6SettingsView: View {
                 icon: "exclamationmark.triangle.fill",
                 color: guidanceColors.critical,
                 title: LocalizedString("Sensor Expired", comment: "Status title once the session is over"),
-                message: LocalizedString("Replace your sensor now. You get no glucose readings until you replace it.", comment: "Status message once the session is over")
+                message: viewModel.isSignalLost
+                    ? LocalizedString("Replace your sensor now. You get no glucose readings until you replace it.", comment: "Status message once the session is over")
+                    : LocalizedString("Your sensor reached the end of its session length. The transmitter still sends readings, and this app still uses them. Replace the sensor soon. To end the session, use Stop Sensor Session.", comment: "Status message when the session length passed but readings still arrive")
             )
         case .failed:
             return Status(

@@ -16,6 +16,7 @@ import HealthKit
 import LoopKit
 import G6SensorCore
 import os.log
+import Security
 
 public protocol G6CGMManagerObserver: AnyObject {
     func g6CGMManagerDidUpdateState(_ manager: G6CGMManager)
@@ -613,7 +614,17 @@ public final class G6CGMManager: CGMManager {
             await delegate?.retractAlert(identifier: Alert.Identifier(managerIdentifier: Self.pluginIdentifier, alertIdentifier: alert.identifier))
         }
         lockedRaisedAlerts.mutate { $0 = [] }
+        Self.deleteLegacyShareCredentials()
         await delegate?.cgmManagerWantsDeletion(self)
+    }
+
+    /// Removes Dexcom Share credentials that older builds saved, for every transmitter.
+    private static func deleteLegacyShareCredentials() {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "org.nightscout.G6SensorKit.shareCredentials"
+        ]
+        SecItemDelete(query as CFDictionary)
     }
 
     // MARK: - CGMManager

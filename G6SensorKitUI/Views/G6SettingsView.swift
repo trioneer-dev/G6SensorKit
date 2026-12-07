@@ -454,9 +454,10 @@ struct G6SettingsView: View {
     }
 
     /// Countdown to the next reading while one is due, then minutes since the last.
+    /// Hidden in warmup, because the last reading can come from the previous sensor.
     @ViewBuilder
     private var lastReadingAge: some View {
-        if let latest = viewModel.state.latestReading?.date, !viewModel.sessionIsOver {
+        if let latest = viewModel.state.latestReading?.date, !viewModel.sessionIsOver, viewModel.phase != .warmup {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let age = max(0, context.date.timeIntervalSince(latest))
                 if age < Self.readingInterval + Self.readingGrace {

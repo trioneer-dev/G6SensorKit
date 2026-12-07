@@ -300,6 +300,7 @@ struct G6CalibrationEntryView: View {
     @State private var entry: String = ""
     @State private var validationMessage: String?
     @State private var showingDeviationWarning = false
+    @State private var showingNoReadingWarning = false
     @State private var showingAdvice = false
     /// The deviation when Calibrate was tapped, so the alert does not change under the user.
     @State private var warnedDeviationMgDL: Double = 0
@@ -484,6 +485,15 @@ struct G6CalibrationEntryView: View {
                 formatted(mgdl: Self.largeDeviationWarningMgDL)
             ))
         }
+        .alert(
+            LocalizedString("No Recent Reading", comment: "Title of the alert for a calibration without a recent sensor reading"),
+            isPresented: $showingNoReadingWarning
+        ) {
+            Button(LocalizedString("Cancel", comment: "Cancel button"), role: .cancel) {}
+            Button(LocalizedString("Calibrate Anyway", comment: "Button title to send a calibration despite the large difference"), action: submit)
+        } message: {
+            Text(LocalizedString("There is no recent sensor reading, so the app cannot compare your meter value. A large difference can make the sensor less accurate.", comment: "Calibration warning when there is no recent sensor reading to compare"))
+        }
         .navigationBarTitle(Text(LocalizedString("Meter Value", comment: "Navigation title of the calibration entry page")), displayMode: .inline)
     }
 
@@ -509,9 +519,13 @@ struct G6CalibrationEntryView: View {
         return warnings
     }
 
-    /// Range first, then a confirmation for a large jump from the current reading.
+    /// Range first, then a confirmation for a large jump or for no recent reading to compare.
     private func submitTapped() {
         guard let valueMgDL = validatedEntryMgDL() else {
+            return
+        }
+        if viewModel.readiness(at: Date()) == .noFreshReading {
+            showingNoReadingWarning = true
             return
         }
         if let current = viewModel.freshReading(at: Date())?.glucoseMgDL,

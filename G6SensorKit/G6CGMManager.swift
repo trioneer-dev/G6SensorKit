@@ -38,6 +38,20 @@ public final class G6CGMManager: CGMManager {
     /// Readings this stale stop counting as a live signal.
     private static let signalLossInterval: TimeInterval = .minutes(20)
 
+    /// When this manager started: after a migration from CGMBLEKit, a new
+    /// setup or a relaunch with no saved reading, "no reading yet" is only a
+    /// signal loss once `signalLossInterval` has passed since then. Before
+    /// that the first reading is simply not due yet.
+    public let startedAt = Date()
+
+    /// No reading has arrived yet, and it is too early to call that a signal loss.
+    public var isAwaitingFirstReading: Bool {
+        guard state.latestReading == nil, state.sensorStartDate != nil, !state.isInWarmup else {
+            return false
+        }
+        return Date().timeIntervalSince(startedAt) <= Self.signalLossInterval
+    }
+
     /// Ask for backfill once the gap since the last reading exceeds this.
     private static let backfillGapThreshold: TimeInterval = .minutes(5.3)
 

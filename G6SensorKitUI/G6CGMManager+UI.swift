@@ -125,6 +125,14 @@ extension G6CGMManager: CGMManagerUI {
             )
         }
 
+        if isAwaitingFirstReading {
+            return G6StatusHighlight(
+                localizedMessage: LocalizedString("Waiting for Reading", comment: "Status highlight before the first reading arrives, after setup, a relaunch or a switch from CGMBLEKit"),
+                imageName: "antenna.radiowaves.left.and.right",
+                state: .normalCGM
+            )
+        }
+
         if isSignalLost {
             return G6StatusHighlight(
                 localizedMessage: LocalizedString("Signal Loss", comment: "Status highlight for signal loss"),
@@ -192,7 +200,7 @@ extension G6CGMManager: CGMManagerUI {
 
     private var isSignalLost: Bool {
         guard let date = state.latestReading?.date else {
-            return state.sensorStartDate != nil && !state.isInWarmup
+            return state.sensorStartDate != nil && !state.isInWarmup && !isAwaitingFirstReading
         }
         return Date().timeIntervalSince(date) > .minutes(20)
     }

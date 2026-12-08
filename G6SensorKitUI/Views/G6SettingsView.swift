@@ -94,7 +94,9 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
 
     var isSignalLost: Bool {
         guard let date = state.latestReading?.date else {
-            return state.sensorStartDate != nil && !state.isInWarmup
+            // Before the first reading is due (after setup, a relaunch or a
+            // switch from CGMBLEKit) nothing is lost yet.
+            return state.sensorStartDate != nil && !state.isInWarmup && !cgmManager.isAwaitingFirstReading
         }
         return Date().timeIntervalSince(date) > .minutes(20)
     }

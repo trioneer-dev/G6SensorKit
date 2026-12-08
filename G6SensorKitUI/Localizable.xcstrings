@@ -1092,6 +1092,10 @@
     "– – –": {
       "comment": "No glucose value representation (3 dashes for mg/dL)",
       "extractionState": "manual"
+    },
+    "Waiting for Reading": {
+      "extractionState": "manual",
+      "comment": "Status highlight before the first reading arrives, after setup, a relaunch or a switch from CGMBLEKit"
     }
   },
   "version": "1.1"

@@ -16,7 +16,7 @@
 //    picks the transmitter up again on its next cycle.
 //
 //  A passive session never writes a request to the transmitter. It connects,
-//  subscribes to authentication and backfill, then to control once the other
+//  subscribes to authentication, then to control and backfill once the other
 //  client has authenticated, and decodes the notification traffic another client on the same
 //  phone (the Dexcom app, or the transmitter's bonded session) generates.
 //  iOS shares the system-level connection between apps, so the Dexcom app's
@@ -164,9 +164,8 @@ extension PassiveTransmitterSession: TransmitterConnectionDelegate {
         peripheralManager.perform { (peripheral) in
             do {
                 // Subscribe and get out of the way: no writes, no disconnect.
-                // Control waits for an observed authentication.
+                // Control and backfill wait for an observed authentication.
                 try peripheral.listenToCharacteristic(.authentication)
-                try peripheral.listenToCharacteristic(.backfill)
                 self.log.default("Listening for another client's session traffic")
             } catch let error {
                 self.delegateQueue.async {
@@ -222,7 +221,7 @@ extension PassiveTransmitterSession: TransmitterConnectionDelegate {
         }
     }
 
-    /// The control CCCD needs the encrypted link the other client's bonded
+    /// The control and backfill CCCDs need the encrypted link the other client's bonded
     /// login sets up; subscribing earlier can start pairing or fail.
     private func subscribeToControl() {
         var manager: PeripheralManager?
@@ -234,7 +233,8 @@ extension PassiveTransmitterSession: TransmitterConnectionDelegate {
         manager?.perform { (peripheral) in
             do {
                 try peripheral.listenToCharacteristic(.control)
-                self.log.default("Subscribed to control after observed authentication")
+                try peripheral.listenToCharacteristic(.backfill)
+                self.log.default("Subscribed to control and backfill after observed authentication")
             } catch let error {
                 self.log.error("Control subscription failed: %{public}@", String(describing: error))
                 self.controlSubscription.mutate { $0.isSubscribed = false }

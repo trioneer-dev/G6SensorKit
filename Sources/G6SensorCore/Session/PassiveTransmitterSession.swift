@@ -10,12 +10,17 @@
 //  Adaptations:
 //  - As in CGMBLEKit (dec4ff0), control is subscribed only after an observed
 //    authenticated, bonded exchange: its CCCD needs an encrypted link.
-//  - There is no write API in scope here at all: no auth, no bonding, no
-//    commands, no active reads, no disconnect request. The link drops when
-//    the driving client is done, and TransmitterConnection's reconnect loop
-//    picks the transmitter up again on its next cycle.
+//  - No auth, no bonding, no commands, no disconnect request. The link
+//    drops when the driving client is done, and TransmitterConnection's
+//    reconnect loop picks the transmitter up again on its next cycle.
+//  - One exception, as in CGMBLEKit's passive mode: while the transmitter's
+//    lifetime is unknown (`needsVersionRead`), the version (0x4a) is asked
+//    once, after an authenticated, bonded exchange and a glucose frame have
+//    been observed. Its lifetime is the only sign of an Anubis transmitter,
+//    whose longer sessions are otherwise cut at 10 days.
 //
-//  A passive session never writes a request to the transmitter. It connects,
+//  Apart from that one version request, a passive session never writes to
+//  the transmitter. It connects,
 //  subscribes to authentication, then to control and backfill once the other
 //  client has authenticated, and decodes the notification traffic another client on the same
 //  phone (the Dexcom app, or the transmitter's bonded session) generates.
@@ -59,6 +64,15 @@ public final class PassiveTransmitterSession: TransmitterSessioning {
     }
 
     private let controlSubscription = Locked(ControlSubscription())
+
+    /// Ask the transmitter's version once (see the header). The manager sets
+    /// it while the lifetime is unknown; a reply clears it.
+    public var needsVersionRead: Bool {
+        get { lockedNeedsVersionRead.value }
+        set { lockedNeedsVersionRead.value = newValue }
+    }
+    private let lockedNeedsVersionRead = Locked(false)
+    private let versionReadInFlight = Locked(false)
 
     /// - Parameter activationDate: the persisted transmitter start date.
     /// - Parameter sessionStartDate: the persisted sensor session start. With
@@ -247,6 +261,48 @@ extension PassiveTransmitterSession: TransmitterConnectionDelegate {
         var events: [PassiveEvent] = []
         handler.mutate { events = $0.handleControl(response) }
         forward(events)
+
+        let sawGlucose = events.contains { event in
+            if case .glucose = event { return true }
+            return false
+        }
+        if sawGlucose {
+            readVersionIfNeeded()
+        }
+    }
+
+    /// The one write of a passive session: after a glucose frame, so the
+    /// other client has had its reading and the link is the encrypted one
+    /// its bonded login set up. The reply also reaches the other client,
+    /// which sees a version message it did not ask for.
+    private func readVersionIfNeeded() {
+        guard needsVersionRead else { return }
+        var manager: PeripheralManager?
+        controlSubscription.mutate { subscription in
+            if subscription.isSubscribed {
+                manager = subscription.peripheralManager
+            }
+        }
+        guard let manager = manager else { return }
+        var start = false
+        versionReadInFlight.mutate { inFlight in
+            start = !inFlight
+            inFlight = true
+        }
+        guard start else { return }
+
+        manager.perform { (peripheral) in
+            defer { self.versionReadInFlight.value = false }
+            do {
+                let message: TransmitterVersionRxMessage = try peripheral.writeMessage(TransmitterVersionTxMessage(), for: .control)
+                self.needsVersionRead = false
+                self.log.default("Read the transmitter version once (lifetime %{public}@ days)", String(message.transmitterExpiryInDays))
+                self.forward([.transmitterVersion(message)])
+            } catch let error {
+                // The other client may hang up first: try again next cycle.
+                self.log.error("Version read failed: %{public}@", String(describing: error))
+            }
+        }
     }
 
     func transmitterConnection(_ connection: TransmitterConnection, didReceiveBackfillResponse response: Data) {

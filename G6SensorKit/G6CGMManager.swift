@@ -371,13 +371,17 @@ public final class G6CGMManager: CGMManager {
         connectionPhase = .searching
         let session: any TransmitterSessioning
         if state.passiveModeEnabled {
-            session = PassiveTransmitterSession(
+            let passive = PassiveTransmitterSession(
                 id: state.transmitterID,
                 peripheralIdentifier: state.peripheralIdentifier,
                 activationDate: state.transmitterStartDate,
                 sessionStartDate: state.sensorStartDate,
                 reusingConnectionOf: previous
             )
+            // The lifetime tells an Anubis transmitter (its longer sessions);
+            // passive mode asks for it once when it is not known.
+            passive.needsVersionRead = state.transmitterExpiryInDays == nil
+            session = passive
         } else {
             let active = TransmitterSession(
                 id: state.transmitterID,
@@ -618,6 +622,7 @@ public final class G6CGMManager: CGMManager {
 
         if let session = session {
             session.retarget(id: id)
+            (session as? PassiveTransmitterSession)?.needsVersionRead = true // a new transmitter's lifetime is unknown
         } else {
             startSession()
         }

@@ -439,10 +439,20 @@ public struct G6CGMManagerState: RawRepresentable {
     }
 
     public var isInWarmup: Bool {
-        guard let sensorStartDate = sensorStartDate else {
+        guard let sensorStartDate = sensorStartDate,
+              Date().timeIntervalSince(sensorStartDate) < warmupPeriod
+        else {
             return false
         }
-        return Date().timeIntervalSince(sensorStartDate) < warmupPeriod
+        // The warm-up length is a guess where the transmitter's own state is
+        // known: an Anubis transmitter warms up in 50 minutes, and passive
+        // mode never reads the version that tells it is one. A state seen in
+        // this session that is past warm-up (OK, or any other) decides.
+        if let raw = algorithmStateRawValue, let seen = algorithmStateDate, seen >= sensorStartDate,
+           !CalibrationState(rawValue: raw).isInWarmup {
+            return false
+        }
+        return true
     }
 
     public var warmupEndDate: Date? {

@@ -11,8 +11,6 @@ from this single repository. Two connection modes:
   same phone, like CGMBLEKit does in Loop. Users migrated from CGMBLEKit land
   here automatically (see [Docs/HostIntegration.md](Docs/HostIntegration.md)).
 
-> **Status: pre-alpha, under active development. Do not use for therapy.**
-
 ## What "native" means
 
 In the default **direct** mode, G6SensorKit *owns* the transmitter

@@ -43,13 +43,13 @@ enum G6ApplySteps {
         return [
             G6ApplyStep(
                 title: title(1), section: section, assetName: "G6InsertStep1",
-                body: LocalizedString("Thoroughly wash and dry your hands.", comment: "Insert step 1 body"),
+                body: LocalizedString("Wash and dry your hands fully.", comment: "Insert step 1 body"),
                 note: nil
             ),
             G6ApplyStep(
                 title: title(2), section: section, assetName: "G6InsertStep2",
                 body: LocalizedString("Clean the insertion site with alcohol. Let it dry.", comment: "Insert step 2 body"),
-                note: LocalizedString("The site must be completely dry or the adhesive will not stick.", comment: "Insert step 2 note")
+                note: LocalizedString("The site must be fully dry. If it is not dry, the adhesive does not stick.", comment: "Insert step 2 note")
             ),
             G6ApplyStep(
                 title: title(3), section: section, assetName: "G6InsertStep3",
@@ -58,22 +58,22 @@ enum G6ApplySteps {
             ),
             G6ApplyStep(
                 title: title(4), section: section, assetName: "G6InsertStep4",
-                body: LocalizedString("Take out the applicator whose sensor code you entered, and peel off its cover.", comment: "Insert step 4 body"),
-                note: LocalizedString("Do not use it if the packaging is damaged or was already opened. Keep the packaging until the session is finished.", comment: "Insert step 4 note")
+                body: LocalizedString("Get the applicator with the sensor code that you entered. Remove its cover.", comment: "Insert step 4 body"),
+                note: LocalizedString("Do not use it if the packaging is damaged or open. Keep the packaging until the session ends.", comment: "Insert step 4 note")
             ),
             G6ApplyStep(
                 title: title(5), section: section, assetName: "G6InsertStep5",
-                body: LocalizedString("Pull off both adhesive labels.", comment: "Insert step 5 body"),
+                body: LocalizedString("Remove both adhesive labels.", comment: "Insert step 5 body"),
                 note: LocalizedString("Keep the tab showing the sensor code. Do not touch the adhesive.", comment: "Insert step 5 note")
             ),
             G6ApplyStep(
                 title: title(6), section: section, assetName: "G6InsertStep6",
-                body: LocalizedString("Place the applicator flat against your skin — horizontally, not upright — and press down firmly.", comment: "Insert step 6 body"),
+                body: LocalizedString("Put the applicator flat against your skin, horizontally and not upright. Then push it firmly against your skin.", comment: "Insert step 6 body"),
                 note: nil
             ),
             G6ApplyStep(
                 title: title(7), section: section, assetName: "G6InsertStep7",
-                body: LocalizedString("Fold and break off the safety guard, then throw it away.", comment: "Insert step 7 body"),
+                body: LocalizedString("Fold the safety guard until it breaks. Discard it.", comment: "Insert step 7 body"),
                 note: nil
             ),
             G6ApplyStep(
@@ -83,8 +83,8 @@ enum G6ApplySteps {
             ),
             G6ApplyStep(
                 title: title(9), section: section, assetName: "G6InsertStep9",
-                body: LocalizedString("Lift the applicator away.", comment: "Insert step 9 body"),
-                note: LocalizedString("Dispose of the applicator following your local rules for items that have touched blood.", comment: "Insert step 9 note")
+                body: LocalizedString("Lift the applicator from your skin.", comment: "Insert step 9 body"),
+                note: LocalizedString("Discard the applicator. Follow your local rules for items that touched blood.", comment: "Insert step 9 note")
             ),
             G6ApplyStep(
                 title: title(10), section: section, assetName: "G6InsertStep10",
@@ -104,8 +104,8 @@ enum G6ApplySteps {
             // action; splitting them gave a step with nothing to show.
             G6ApplyStep(
                 title: title(1), section: section, assetName: "G6AttachStep2",
-                body: LocalizedString("Take the transmitter out of its box and prepare it for use. Wipe the bottom with an alcohol wipe and let it dry.", comment: "Attach step 1 body"),
-                note: LocalizedString("Do not touch the metal contacts and do not scratch the bottom — that can break the waterproof seal.", comment: "Attach step 1 note")
+                body: LocalizedString("Remove the transmitter from its box. Clean the bottom with an alcohol wipe and let it dry.", comment: "Attach step 1 body"),
+                note: LocalizedString("Do not touch the metal contacts. Do not scratch the bottom, because this can break the waterproof seal.", comment: "Attach step 1 note")
             ),
             G6ApplyStep(
                 title: title(2), section: section, assetName: "G6AttachStep3",
@@ -120,7 +120,7 @@ enum G6ApplySteps {
             G6ApplyStep(
                 title: title(4), section: section, assetName: "G6AttachStep5",
                 body: LocalizedString("Rub your fingers around the patch three times to secure it.", comment: "Attach step 5 body"),
-                note: LocalizedString("You are almost done — the sensor session starts next.", comment: "Attach step 5 note")
+                note: LocalizedString("You are almost done. The sensor session starts next.", comment: "Attach step 5 note")
             )
         ]
     }
@@ -185,7 +185,7 @@ struct G6ApplySensorView: View {
 
                     VStack(alignment: .leading, spacing: 16) {
                         Text(LocalizedString("Adults wear the sensor on the belly. Children aged 2 to 17 can use the belly or upper buttocks.", comment: "Apply-sensor site instruction"))
-                        Text(LocalizedString("Keep at least 8 cm (3 inches) away from insulin pump sites and injection sites, and avoid scars, bony areas, and your waistband.", comment: "Apply-sensor spacing instruction"))
+                        Text(LocalizedString("Keep at least 8 cm (3 inches) away from insulin pump sites and injection sites. Do not use scars, bony areas or the area at your waistband.", comment: "Apply-sensor spacing instruction"))
                             .foregroundStyle(.secondary)
                     }
                     .font(.body)

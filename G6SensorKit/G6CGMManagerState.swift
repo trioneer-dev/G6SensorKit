@@ -6,8 +6,7 @@
 //
 //  Persistence conventions follow LibreLoop's state layer: schema-migration
 //  key fallbacks, numeric-width bridging (UserDefaults cannot hold UInt16),
-//  bounded collections, and sparse writes. No secrets are stored here —
-//  optional Dexcom Share credentials live in the Keychain.
+//  bounded collections, and sparse writes. No secrets are stored here.
 //
 
 import Foundation
@@ -19,6 +18,7 @@ import G6SensorCore
 /// cannot live in memory.
 public enum G6SetupStep: String {
     case transmitterID
+    case connectionMode
     case placement
     case sensorCode
     case pairing
@@ -56,6 +56,15 @@ public struct G6CGMManagerState: RawRepresentable {
 
     public var shouldSyncToRemoteService: Bool
 
+    /// Passive mode observes the Dexcom app's session instead of owning the
+    /// transmitter: no auth, no bonding, no commands, no active reads. Direct
+    /// (active) mode is the default; passive is chosen by the user or by
+    /// migration from CGMBLEKit, which ran passive-only.
+    public var passiveModeEnabled: Bool
+
+    /// The slot chosen for direct mode. See `effectiveTransmitterSlot`.
+    public var transmitterSlot: TransmitterSlot
+
     /// Transmitter-reported lifetime in days (90 stock, 180 Anubis); nil until
     /// the first version-rx frame arrives.
     public var transmitterExpiryInDays: UInt16?
@@ -70,10 +79,6 @@ public struct G6CGMManagerState: RawRepresentable {
     /// Firmware version string from the transmitter version response.
     public var firmwareVersion: String?
 
-    /// Whether optional Dexcom Share upload is enabled. The credentials
-    /// themselves are never stored here — see G6ShareCredentialStore.
-    public var shareUploadEnabled: Bool
-
     public var isOnboarded: Bool
 
     /// Resume point for an interrupted setup; nil once onboarding finishes.
@@ -85,6 +90,9 @@ public struct G6CGMManagerState: RawRepresentable {
     /// taken from here rather than from the start date alone.
     public var algorithmStateRawValue: UInt8?
 
+    /// When the transmitter last reported its algorithm state, usable reading or not.
+    public var algorithmStateDate: Date?
+
     /// Why the last attempt to start a sensor failed, if it did. Kept so the
     /// UI can explain a refusal instead of showing "No Sensor" as though
     /// nothing had been tried.
@@ -94,6 +102,24 @@ public struct G6CGMManagerState: RawRepresentable {
     /// transmitter may be minutes away and the user's entered sensor code or
     /// calibration must not vanish if the app is relaunched meanwhile.
     public var pendingCommands: [Command.RawValue]
+
+    /// Flagged commands that failed to send or expired unsent, oldest
+    /// first, at most one per kind (stop, start, calibration). Never re-sent;
+    /// kept so the user is told and can act on each. One slot for all of
+    /// them let a failed stop overwrite a failed calibration from the same
+    /// connection, and the user never heard about the calibration.
+    public var undeliveredCommands: [UndeliveredCommand]
+
+    /// Built from another controller's shared configuration, as on a watch:
+    /// it reads the transmitter on its own slot and never sends commands.
+    public var configuredByAnotherController = false
+
+    /// The Read on Apple Watch setting: the host passes this transmitter to
+    /// its watch only while it is on.
+    public var watchDirectReadEnabled = false
+
+    /// Whether the calibration advice was read through to the entry page.
+    public var calibrationAdviceSeen = false
 
     // MARK: - Battery
 
@@ -109,6 +135,24 @@ public struct G6CGMManagerState: RawRepresentable {
         return battery?.isVeryLow ?? false
     }
 
+    /// Headline battery level for the settings row.
+    public enum BatteryLevel {
+        case unknown, normal, low, veryLow
+    }
+
+    public var batteryLevel: BatteryLevel {
+        guard let battery = battery else {
+            return .unknown
+        }
+        if battery.isVeryLow {
+            return .veryLow
+        }
+        if battery.isLow {
+            return .low
+        }
+        return .normal
+    }
+
     public init(
         transmitterID: String,
         peripheralIdentifier: UUID? = nil,
@@ -116,17 +160,20 @@ public struct G6CGMManagerState: RawRepresentable {
         sensorStartDate: Date? = nil,
         sensorCode: String? = nil,
         shouldSyncToRemoteService: Bool = true,
+        passiveModeEnabled: Bool = false,
+        transmitterSlot: TransmitterSlot = .default,
         transmitterExpiryInDays: UInt16? = nil,
         sensorLifeDays: Int = TransmitterManagerState.defaultSensorLifeDays,
         latestReading: G6StoredReading? = nil,
         recentReadings: [G6StoredReading] = [],
         firmwareVersion: String? = nil,
-        shareUploadEnabled: Bool = false,
         isOnboarded: Bool = false,
         setupStep: G6SetupStep? = nil,
         pendingCommands: [Command.RawValue] = [],
         lastSessionStartFailure: String? = nil,
+        undeliveredCommands: [UndeliveredCommand] = [],
         algorithmStateRawValue: UInt8? = nil,
+        algorithmStateDate: Date? = nil,
         battery: G6BatteryStatus? = nil
     ) {
         self.transmitterID = transmitterID
@@ -135,17 +182,20 @@ public struct G6CGMManagerState: RawRepresentable {
         self.sensorStartDate = sensorStartDate
         self.sensorCode = sensorCode
         self.shouldSyncToRemoteService = shouldSyncToRemoteService
+        self.passiveModeEnabled = passiveModeEnabled
+        self.transmitterSlot = transmitterSlot
         self.transmitterExpiryInDays = transmitterExpiryInDays
         self.sensorLifeDays = TransmitterManagerState.clampedSensorLifeDays(sensorLifeDays)
         self.latestReading = latestReading
         self.recentReadings = recentReadings
         self.firmwareVersion = firmwareVersion
-        self.shareUploadEnabled = shareUploadEnabled
         self.isOnboarded = isOnboarded
         self.setupStep = setupStep
         self.pendingCommands = pendingCommands
         self.lastSessionStartFailure = lastSessionStartFailure
+        self.undeliveredCommands = undeliveredCommands
         self.algorithmStateRawValue = algorithmStateRawValue
+        self.algorithmStateDate = algorithmStateDate
         self.battery = battery
     }
 
@@ -154,30 +204,61 @@ public struct G6CGMManagerState: RawRepresentable {
             return nil
         }
 
+        // Migration from CGMBLEKit: G6SensorKit always writes
+        // `passiveModeEnabled`, and CGMBLEKit never does (Trio's fork does
+        // write `sensorLifeDays`). CGMBLEKit ran passive-only, so its state
+        // migrates into passive mode with onboarding already complete.
+        let isLegacyCGMBLEKitState = rawValue["passiveModeEnabled"] == nil
+
         // UInt16 cannot round-trip through a property list, so accept Int too.
         let expiry = (rawValue["transmitterExpiryInDays"] as? UInt16)
             ?? (rawValue["transmitterExpiryInDays"] as? Int).map { UInt16(clamping: $0) }
 
+        let transmitterStartDate = rawValue["transmitterStartDate"] as? Date
+
+        // CGMBLEKit stores the session start as an offset from transmitter
+        // activation; G6SensorKit stores the date itself.
+        var sensorStartDate = rawValue["sensorStartDate"] as? Date
+        if sensorStartDate == nil, let transmitterStartDate = transmitterStartDate {
+            let offset = (rawValue["sensorStartOffset"] as? UInt32)
+                ?? (rawValue["sensorStartOffset"] as? Int).map { UInt32(clamping: $0) }
+            // UInt32.max is CGMBLEKit's "no session"; a start in the future is no session either.
+            if let offset = offset, offset != .max {
+                let start = transmitterStartDate.addingTimeInterval(TimeInterval(offset))
+                sensorStartDate = start <= Date() ? start : nil
+            }
+        }
+
         self.init(
             transmitterID: transmitterID,
             peripheralIdentifier: (rawValue["peripheralIdentifier"] as? String).flatMap(UUID.init(uuidString:)),
-            transmitterStartDate: rawValue["transmitterStartDate"] as? Date,
-            sensorStartDate: rawValue["sensorStartDate"] as? Date,
+            transmitterStartDate: transmitterStartDate,
+            sensorStartDate: sensorStartDate,
             sensorCode: rawValue["sensorCode"] as? String,
             shouldSyncToRemoteService: rawValue["shouldSyncToRemoteService"] as? Bool ?? true,
+            passiveModeEnabled: rawValue["passiveModeEnabled"] as? Bool ?? isLegacyCGMBLEKitState,
+            transmitterSlot: (rawValue["transmitterSlot"] as? Int).flatMap { UInt8(exactly: $0) }.flatMap(TransmitterSlot.init(rawValue:)) ?? .default,
             transmitterExpiryInDays: expiry,
             sensorLifeDays: rawValue["sensorLifeDays"] as? Int ?? TransmitterManagerState.defaultSensorLifeDays,
             latestReading: (rawValue["latestReading"] as? G6StoredReading.RawValue).flatMap(G6StoredReading.init(rawValue:)),
             recentReadings: (rawValue["recentReadings"] as? [G6StoredReading.RawValue])?.compactMap(G6StoredReading.init(rawValue:)) ?? [],
             firmwareVersion: rawValue["firmwareVersion"] as? String,
-            shareUploadEnabled: rawValue["shareUploadEnabled"] as? Bool ?? false,
-            isOnboarded: rawValue["isOnboarded"] as? Bool ?? false,
+            isOnboarded: rawValue["isOnboarded"] as? Bool ?? isLegacyCGMBLEKitState,
             setupStep: (rawValue["setupStep"] as? String).flatMap(G6SetupStep.init(rawValue:)),
             pendingCommands: rawValue["pendingCommands"] as? [Command.RawValue] ?? [],
             lastSessionStartFailure: rawValue["lastSessionStartFailure"] as? String,
+            // "undeliveredCommand" is the single record older builds kept.
+            undeliveredCommands: (rawValue["undeliveredCommands"] as? [[String: Any]])?.compactMap(UndeliveredCommand.init(rawValue:))
+                ?? (rawValue["undeliveredCommand"] as? [String: Any]).flatMap(UndeliveredCommand.init(rawValue:)).map { [$0] }
+                ?? [],
             algorithmStateRawValue: (rawValue["algorithmState"] as? Int).map { UInt8(clamping: $0) },
+            algorithmStateDate: rawValue["algorithmStateDate"] as? Date,
             battery: (rawValue["battery"] as? G6BatteryStatus.RawValue).flatMap(G6BatteryStatus.init(rawValue:))
         )
+
+        configuredByAnotherController = rawValue["configuredByAnotherController"] as? Bool ?? false
+        watchDirectReadEnabled = rawValue["watchDirectReadEnabled"] as? Bool ?? false
+        calibrationAdviceSeen = rawValue["calibrationAdviceSeen"] as? Bool ?? false
     }
 
     public var rawValue: RawValue {
@@ -185,6 +266,9 @@ public struct G6CGMManagerState: RawRepresentable {
             "transmitterID": transmitterID,
             "shouldSyncToRemoteService": shouldSyncToRemoteService,
             "sensorLifeDays": sensorLifeDays,
+            // Written unconditionally: its absence is the migration signal
+            // for CGMBLEKit-shaped states (see init?(rawValue:)).
+            "passiveModeEnabled": passiveModeEnabled,
         ]
 
         raw["peripheralIdentifier"] = peripheralIdentifier?.uuidString
@@ -200,18 +284,31 @@ public struct G6CGMManagerState: RawRepresentable {
         }
 
         // Sparse writes: only persist flags when set.
-        if shareUploadEnabled {
-            raw["shareUploadEnabled"] = true
-        }
         if isOnboarded {
             raw["isOnboarded"] = true
+        }
+        if transmitterSlot != .default {
+            raw["transmitterSlot"] = Int(transmitterSlot.rawValue)
+        }
+        if configuredByAnotherController {
+            raw["configuredByAnotherController"] = true
+        }
+        if watchDirectReadEnabled {
+            raw["watchDirectReadEnabled"] = true
+        }
+        if calibrationAdviceSeen {
+            raw["calibrationAdviceSeen"] = true
         }
         raw["setupStep"] = setupStep?.rawValue
         if !pendingCommands.isEmpty {
             raw["pendingCommands"] = pendingCommands
         }
         raw["lastSessionStartFailure"] = lastSessionStartFailure
+        if !undeliveredCommands.isEmpty {
+            raw["undeliveredCommands"] = undeliveredCommands.map(\.rawValue)
+        }
         raw["algorithmState"] = algorithmStateRawValue.map { Int($0) }
+        raw["algorithmStateDate"] = algorithmStateDate
 
         raw["battery"] = battery?.rawValue
 
@@ -220,9 +317,56 @@ public struct G6CGMManagerState: RawRepresentable {
 
     // MARK: - Derived lifecycle values
 
-    /// `true` once the transmitter reports the Anubis 180-day lifetime.
+    /// `true` once the transmitter reports the 180-day Anubis lifetime, the
+    /// only known signal; anything else counts as stock.
     public var isAnubis: Bool {
         return transmitterExpiryInDays == 180
+    }
+
+    /// The slot direct mode authenticates on: the chosen one if this
+    /// transmitter accepts it, otherwise the default.
+    public var effectiveTransmitterSlot: TransmitterSlot {
+        return transmitterSlot.resolved(isAnubis: isAnubis)
+    }
+
+    /// The slot a watch reading alongside this phone takes. In passive mode
+    /// the Dexcom app holds the phone app slot.
+    public var secondaryTransmitterSlot: TransmitterSlot {
+        return TransmitterSlot.secondary(alongside: passiveModeEnabled ? .phoneApp : effectiveTransmitterSlot, isAnubis: isAnubis)
+    }
+
+    /// What a watch needs to read this transmitter itself: its ID, lifetime
+    /// and the slot to use. Activation and session start come from the
+    /// transmitter, and are left out so that re-reading them, which can shift
+    /// them by a second, does not change the export. The link, readings and
+    /// commands stay with this controller.
+    var sharedState: RawValue {
+        var shared = G6CGMManagerState(
+            transmitterID: transmitterID,
+            transmitterSlot: secondaryTransmitterSlot,
+            transmitterExpiryInDays: transmitterExpiryInDays,
+            sensorLifeDays: sensorLifeDays,
+            isOnboarded: true
+        )
+        shared.configuredByAnotherController = true
+        return shared.rawValue
+    }
+
+    /// Another controller's shared state as a manager of its own, reading
+    /// directly on the slot that controller picked for it.
+    static func adopted(from shared: RawValue) -> G6CGMManagerState? {
+        guard let passed = G6CGMManagerState(rawValue: shared), passed.configuredByAnotherController else {
+            return nil
+        }
+        var state = G6CGMManagerState(
+            transmitterID: passed.transmitterID,
+            transmitterSlot: passed.transmitterSlot,
+            transmitterExpiryInDays: passed.transmitterExpiryInDays,
+            sensorLifeDays: passed.sensorLifeDays,
+            isOnboarded: true
+        )
+        state.configuredByAnotherController = true
+        return state
     }
 
     public var warmupPeriod: TimeInterval {
@@ -259,6 +403,12 @@ public struct G6CGMManagerState: RawRepresentable {
         return hasActiveSession && sensorStartDate == nil
     }
 
+    /// The transmitter's latest reading says the sensor has failed. Failed
+    /// readings carry no usable glucose, so `latestReading` never shows it.
+    public var isSensorFailed: Bool {
+        return algorithmStateRawValue.map { CalibrationState(rawValue: $0).isSensorFailed } ?? false
+    }
+
     /// Past its reported lifetime. An expired transmitter still authenticates
     /// and answers reads, but refuses to start a new sensor session.
     public var isTransmitterExpired: Bool {
@@ -277,7 +427,14 @@ public struct G6CGMManagerState: RawRepresentable {
         return sensorStartDate?.addingTimeInterval(sensorLife)
     }
 
+    /// Unknown until the first version read: the fallback constants in
+    /// `transmitterLifetime` are guesses (a 180-day Anubis would alert as
+    /// "expired" against the stock 90 days), so no expiry is reported before
+    /// the transmitter's own value is in.
     public var transmitterExpirationDate: Date? {
+        guard transmitterExpiryInDays != nil else {
+            return nil
+        }
         return transmitterStartDate?.addingTimeInterval(transmitterLifetime)
     }
 
@@ -304,14 +461,68 @@ public struct G6CGMManagerState: RawRepresentable {
         }
     }
 
+    /// The undelivered commands that still describe something wrong. A
+    /// stop matters until the session ends some other way, a start until
+    /// one is running. A calibration has no such condition to watch, so it
+    /// is shown until the user has acknowledged the alert.
+    public var outstandingUndeliveredCommands: [UndeliveredCommand] {
+        undeliveredCommands.filter { undelivered in
+            switch undelivered.entry.command {
+            case .stopSensor:
+                return sensorStartDate != nil
+            case .startSensor:
+                return !hasActiveSession
+            case .calibrateSensor, .resetTransmitter:
+                return !undelivered.acknowledged
+            }
+        }
+    }
+
+    /// Records a flagged command that will not reach the transmitter,
+    /// replacing an earlier record of the same kind.
+    mutating func recordUndelivered(_ undelivered: UndeliveredCommand) {
+        undeliveredCommands.removeAll { $0.entry.command.supersededBy(undelivered.entry.command) }
+        undeliveredCommands.append(undelivered)
+    }
+
+    /// Forgets a failed stop once the session has ended and a failed start
+    /// once one is running. Only hiding it was not enough: a stop recorded
+    /// as failed came back as "not stopped" on the user's next sensor.
+    mutating func clearResolvedUndeliveredCommands() {
+        let sessionEnded = sensorStartDate == nil
+        let sessionRunning = hasActiveSession
+        undeliveredCommands.removeAll { undelivered in
+            switch undelivered.entry.command {
+            case .stopSensor:
+                return sessionEnded
+            case .startSensor:
+                return sessionRunning
+            case .calibrateSensor, .resetTransmitter:
+                return false
+            }
+        }
+    }
+
+    /// A session stop the user asked for that the transmitter has not
+    /// received yet. Until it does, the session keeps running — and with a
+    /// failing link that can be a long time.
+    public var pendingSessionStop: QueuedCommand? {
+        return pendingCommands.lazy
+            .compactMap(QueuedCommand.init(rawValue:))
+            .first { entry in
+                if case .stopSensor = entry.command {
+                    return true
+                }
+                return false
+            }
+    }
+
     /// The device model implied by the transmitter ID prefix. G6 transmitters
     /// use `8…`; Dexcom ONE uses `5…` or `C…`.
     public var deviceModel: String {
-        switch transmitterID.first {
-        case "5", "C", "c":
-            return "Dexcom ONE"
-        default:
-            return "Dexcom G6"
+        switch G6TransmitterModel(transmitterID: transmitterID) {
+        case .g6: return "Dexcom G6"
+        case .one: return "Dexcom ONE"
         }
     }
 }
@@ -470,17 +681,23 @@ extension G6CGMManagerState: Equatable {
             && lhs.sensorStartDate == rhs.sensorStartDate
             && lhs.sensorCode == rhs.sensorCode
             && lhs.shouldSyncToRemoteService == rhs.shouldSyncToRemoteService
+            && lhs.passiveModeEnabled == rhs.passiveModeEnabled
+            && lhs.transmitterSlot == rhs.transmitterSlot
             && lhs.transmitterExpiryInDays == rhs.transmitterExpiryInDays
             && lhs.sensorLifeDays == rhs.sensorLifeDays
             && lhs.latestReading == rhs.latestReading
             && lhs.recentReadings == rhs.recentReadings
             && lhs.firmwareVersion == rhs.firmwareVersion
-            && lhs.shareUploadEnabled == rhs.shareUploadEnabled
             && lhs.isOnboarded == rhs.isOnboarded
             && lhs.setupStep == rhs.setupStep
             && lhs.lastSessionStartFailure == rhs.lastSessionStartFailure
+            && lhs.undeliveredCommands == rhs.undeliveredCommands
             && lhs.algorithmStateRawValue == rhs.algorithmStateRawValue
+            && lhs.algorithmStateDate == rhs.algorithmStateDate
             && lhs.battery == rhs.battery
+            && lhs.configuredByAnotherController == rhs.configuredByAnotherController
+            && lhs.watchDirectReadEnabled == rhs.watchDirectReadEnabled
+            && lhs.calibrationAdviceSeen == rhs.calibrationAdviceSeen
             && NSArray(array: lhs.pendingCommands) == NSArray(array: rhs.pendingCommands)
     }
 }

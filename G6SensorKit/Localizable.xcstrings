@@ -1,125 +1,165 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "Sensor expires in 24 hours": {
-      "extractionState": "manual",
-      "comment": "Alert title for sensor expiring in a day"
-    },
-    "Sensor expires in 2 hours": {
-      "extractionState": "manual",
-      "comment": "Alert title for sensor expiring soon"
-    },
-    "Sensor session ended": {
-      "extractionState": "manual",
-      "comment": "Alert title for expired sensor"
-    },
-    "Sensor failed": {
-      "extractionState": "manual",
-      "comment": "Alert title for failed sensor"
-    },
-    "No sensor readings": {
-      "extractionState": "manual",
-      "comment": "Alert title for signal loss"
+    "A request is still in the queue for your transmitter. The app sends it when the transmitter connects. Keep your phone near the transmitter. If the transmitter battery is low, the transmitter may not connect.": {
+      "comment": "Alert body when a queued command has waited several connection cycles",
+      "extractionState": "manual"
     },
     "Calibration needed": {
-      "extractionState": "manual",
-      "comment": "Alert title for calibration request"
-    },
-    "Transmitter expiring soon": {
-      "extractionState": "manual",
-      "comment": "Alert title for a transmitter nearing end of life"
-    },
-    "Transmitter expired": {
-      "extractionState": "manual",
-      "comment": "Alert title for an expired transmitter"
-    },
-    "Your sensor session ends in about 24 hours. Plan to have a new sensor ready.": {
-      "extractionState": "manual",
-      "comment": "Alert body for sensor expiring in a day"
-    },
-    "Your sensor session ends in about 2 hours. Change your sensor soon to avoid a gap in readings.": {
-      "extractionState": "manual",
-      "comment": "Alert body for sensor expiring soon"
-    },
-    "Your sensor session has ended and no new readings will arrive. Start a new sensor when you are ready.": {
-      "extractionState": "manual",
-      "comment": "Alert body for expired sensor"
-    },
-    "Your sensor stopped working and is not sending readings. Remove it and start a new sensor. Check your glucose with a fingerstick meter in the meantime.": {
-      "extractionState": "manual",
-      "comment": "Alert body for failed sensor"
-    },
-    "No readings have arrived for 20 minutes. Keep your phone near your transmitter. If this continues, check your glucose with a fingerstick meter.": {
-      "extractionState": "manual",
-      "comment": "Alert body for signal loss"
-    },
-    "Your transmitter is asking for a fingerstick calibration to keep readings accurate.": {
-      "extractionState": "manual",
-      "comment": "Alert body for calibration request"
-    },
-    "Your transmitter reaches the end of its life soon. Once it does, your current sensor keeps running but you will not be able to start a new one. Order a replacement now.": {
-      "extractionState": "manual",
-      "comment": "Alert body for a transmitter nearing end of life"
-    },
-    "Your transmitter has reached the end of its life. It cannot start a new sensor session. You need a new transmitter to keep using this app for glucose readings.": {
-      "extractionState": "manual",
-      "comment": "Alert body for an expired transmitter"
-    },
-    "OK": {
-      "extractionState": "manual",
-      "comment": "Alert acknowledgment button label"
+      "comment": "Alert title for calibration request",
+      "extractionState": "manual"
     },
     "Dexcom G6 / ONE": {
-      "extractionState": "manual",
-      "comment": "Title for the G6SensorKit CGM manager"
+      "comment": "Title for the G6SensorKit CGM manager",
+      "extractionState": "manual"
     },
-    "This transmitter reached the end of its %d-day life on %@ and can no longer start a sensor session. A new transmitter is needed.": {
-      "extractionState": "manual",
-      "comment": "Explanation when an expired transmitter refuses a session start (1: lifetime days, 2: expiry date)"
-    },
-    "The transmitter did not accept the start time. Try starting the sensor again.": {
-      "extractionState": "manual",
-      "comment": "Session start refused as stale"
-    },
-    "The transmitter did not start a sensor session. Try again, and check that the transmitter is clicked firmly into the sensor holder.": {
-      "extractionState": "manual",
-      "comment": "Session start refused for an unclear reason"
-    },
-    "Ended because the transmitter was replaced": {
-      "extractionState": "manual",
-      "comment": "Reason recorded when a session ends due to a transmitter swap"
-    },
-    "Transmitter battery getting low": {
-      "extractionState": "manual",
-      "comment": "Alert title for a low transmitter battery"
-    },
-    "Transmitter battery very low": {
-      "extractionState": "manual",
-      "comment": "Alert title for a very low transmitter battery"
+    "Ended because you replaced the transmitter": {
+      "comment": "Reason recorded when a session ends due to a transmitter swap",
+      "extractionState": "manual"
     },
     "Last session for this transmitter": {
-      "extractionState": "manual",
-      "comment": "Alert title when a transmitter cannot fit another full session"
-    },
-    "Your transmitter's battery is getting low. It should finish the sensor you are wearing, but order a replacement transmitter now so you are not caught out.": {
-      "extractionState": "manual",
-      "comment": "Alert body for a low transmitter battery"
-    },
-    "Your transmitter's battery is very low and it may stop sending readings at any time, even mid-session. Replace the transmitter as soon as you can, and check your glucose with a fingerstick meter if readings stop.": {
-      "extractionState": "manual",
-      "comment": "Alert body for a very low transmitter battery"
-    },
-    "Your transmitter does not have enough life left for another full sensor session after this one. Have a replacement transmitter ready before this sensor ends.": {
-      "extractionState": "manual",
-      "comment": "Alert body when a transmitter cannot fit another full session"
-    },
-    "mmol/L": {
-      "extractionState": "manual",
-      "comment": "The short unit display string for millimoles of glucose per liter"
+      "comment": "Alert title when a transmitter cannot fit another full session",
+      "extractionState": "manual"
     },
     "mg/dL": {
-      "extractionState": "manual",
-      "comment": "The short unit display string for milligrams of glucose per deciliter"
+      "comment": "The short unit display string for milligrams of glucose per deciliter",
+      "extractionState": "manual"
+    },
+    "mmol/L": {
+      "comment": "The short unit display string for millimoles of glucose per liter",
+      "extractionState": "manual"
+    },
+    "No readings arrived in the last 20 minutes. Keep your phone near your transmitter. If this continues, measure your glucose with a fingerstick meter.": {
+      "comment": "Alert body for signal loss",
+      "extractionState": "manual"
+    },
+    "No sensor readings": {
+      "comment": "Alert title for signal loss",
+      "extractionState": "manual"
+    },
+    "OK": {
+      "comment": "Alert acknowledgment button label",
+      "extractionState": "manual"
+    },
+    "Request not sent": {
+      "comment": "Alert title when a command failed to send or expired unsent",
+      "extractionState": "manual"
+    },
+    "Sensor expired": {
+      "comment": "Alert title for expired sensor",
+      "extractionState": "manual"
+    },
+    "Sensor expires in 2 hours": {
+      "comment": "Alert title for sensor expiring soon",
+      "extractionState": "manual"
+    },
+    "Sensor expires in 24 hours": {
+      "comment": "Alert title for sensor expiring in a day",
+      "extractionState": "manual"
+    },
+    "Sensor failed": {
+      "comment": "Alert title for failed sensor",
+      "extractionState": "manual"
+    },
+    "Stopped by user": {
+      "comment": "Reason recorded when a session ends because the user stopped it",
+      "extractionState": "manual"
+    },
+    "The app could not send a request to your transmitter and will not try again. Open the CGM settings and try again.": {
+      "comment": "Alert body when a command failed to send",
+      "extractionState": "manual"
+    },
+    "The transmitter did not accept the start time. Try starting the sensor again.": {
+      "comment": "Session start refused as stale",
+      "extractionState": "manual"
+    },
+    "The transmitter did not start a sensor session. Check that the transmitter is firmly in the sensor holder. Then try again.": {
+      "comment": "Session start refused for an unclear reason",
+      "extractionState": "manual"
+    },
+    "The transmitter did not use your calibration. The app could not send it to your transmitter in time and will not try again. If you still want to calibrate, do a new fingerstick test and enter the value.": {
+      "comment": "Alert body when a calibration failed to send or expired unsent",
+      "extractionState": "manual"
+    },
+    "This transmitter reached the end of its %d-day life on %@. It cannot start a sensor session. You need a new transmitter.": {
+      "comment": "Explanation when an expired transmitter refuses a session start (1: lifetime days, 2: expiry date)",
+      "extractionState": "manual"
+    },
+    "Transmitter battery getting low": {
+      "comment": "Alert title for a low transmitter battery",
+      "extractionState": "manual"
+    },
+    "Transmitter battery very low": {
+      "comment": "Alert title for a very low transmitter battery",
+      "extractionState": "manual"
+    },
+    "Transmitter expired": {
+      "comment": "Alert title for an expired transmitter",
+      "extractionState": "manual"
+    },
+    "Transmitter expiring soon": {
+      "comment": "Alert title for a transmitter nearing end of life",
+      "extractionState": "manual"
+    },
+    "Transmitter not responding": {
+      "comment": "Alert title when a queued command has waited several connection cycles",
+      "extractionState": "manual"
+    },
+    "Your new sensor session did not start. The app could not send the start request to your transmitter and will not try again. Open the CGM settings and start the sensor again. Keep your phone near the transmitter.": {
+      "comment": "Alert body when a session start failed to send",
+      "extractionState": "manual"
+    },
+    "Your new sensor session is not running yet. The start request is still in the queue for your transmitter. The app sends it when the transmitter connects. Keep your phone near the transmitter. If the transmitter battery is low, the transmitter may not connect.": {
+      "comment": "Alert body when a session start has waited several connection cycles",
+      "extractionState": "manual"
+    },
+    "Your sensor reached the end of its session length. Replace the sensor. Readings can continue until the transmitter ends the session or you stop it.": {
+      "comment": "Alert body for expired sensor",
+      "extractionState": "manual"
+    },
+    "Your sensor session did not stop. The app could not send the stop request to your transmitter and will not try again. Open the CGM settings and stop the session again. Keep your phone near the transmitter.": {
+      "comment": "Alert body when a session stop failed to send",
+      "extractionState": "manual"
+    },
+    "Your sensor session ends in about 2 hours. Change your sensor soon to avoid a gap in readings.": {
+      "comment": "Alert body for sensor expiring soon",
+      "extractionState": "manual"
+    },
+    "Your sensor session ends in about 24 hours. Plan to have a new sensor ready.": {
+      "comment": "Alert body for sensor expiring in a day",
+      "extractionState": "manual"
+    },
+    "Your sensor session is still running. The stop request is still in the queue for your transmitter. The app sends it when the transmitter connects. Keep your phone near the transmitter. If the transmitter battery is low, the transmitter may not connect.": {
+      "comment": "Alert body when a session stop has waited several connection cycles",
+      "extractionState": "manual"
+    },
+    "Your sensor stopped working and does not send readings. Remove it and start a new sensor. Until then, measure your glucose with a fingerstick meter.": {
+      "comment": "Alert body for failed sensor",
+      "extractionState": "manual"
+    },
+    "Your transmitter battery is getting low. It should last until the end of your current sensor. Order a new transmitter now, so that you are ready.": {
+      "comment": "Alert body for a low transmitter battery",
+      "extractionState": "manual"
+    },
+    "Your transmitter battery is very low. It may stop sending readings at any time, also during a session. Replace the transmitter as soon as possible. If readings stop, measure your glucose with a fingerstick meter.": {
+      "comment": "Alert body for a very low transmitter battery",
+      "extractionState": "manual"
+    },
+    "Your transmitter does not have enough life left for another full sensor session after this one. Have a replacement transmitter ready before this sensor ends.": {
+      "comment": "Alert body when a transmitter cannot fit another full session",
+      "extractionState": "manual"
+    },
+    "Your transmitter is asking for a fingerstick calibration to keep readings accurate.": {
+      "comment": "Alert body for calibration request",
+      "extractionState": "manual"
+    },
+    "Your transmitter is at the end of its life. It cannot start a new sensor session. To get glucose readings in this app, you need a new transmitter.": {
+      "comment": "Alert body for an expired transmitter",
+      "extractionState": "manual"
+    },
+    "Your transmitter reaches the end of its life soon. After that, your current sensor continues to run, but you cannot start a new sensor. Order a new transmitter now.": {
+      "comment": "Alert body for a transmitter nearing end of life",
+      "extractionState": "manual"
     }
   },
   "version": "1.0"

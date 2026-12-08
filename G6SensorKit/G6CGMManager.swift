@@ -4,11 +4,11 @@
 //
 //  Copyright © 2026 Nightscout Foundation. MIT License.
 //
-//  LoopKit CGMManager conformance over G6SensorCore's owned, active
-//  transmitter session. Unlike CGMBLEKit (which in Loop always piggybacks
-//  the Dexcom app's session) this manager owns the transmitter: it
-//  authenticates, starts and stops sessions, sends calibrations, and
-//  requests backfill.
+//  LoopKit CGMManager conformance over G6SensorCore's transmitter sessions.
+//  Two modes: direct (the manager owns the transmitter — it authenticates,
+//  starts and stops sessions, sends calibrations, requests backfill) and
+//  passive (the manager observes the session another client, such as the
+//  Dexcom app, drives — like CGMBLEKit).
 //
 
 import Foundation
@@ -16,6 +16,7 @@ import HealthKit
 import LoopKit
 import G6SensorCore
 import os.log
+import Security
 
 public protocol G6CGMManagerObserver: AnyObject {
     func g6CGMManagerDidUpdateState(_ manager: G6CGMManager)
@@ -48,6 +49,10 @@ public final class G6CGMManager: CGMManager {
 
     public static let pluginIdentifier = "G6SensorKit"
 
+    /// Posted on the main queue whenever observers are notified; the object
+    /// is the manager.
+    public static let statusDidChange = Notification.Name("G6CGMManagerStatusDidChange")
+
     public var pluginIdentifier: String {
         return Self.pluginIdentifier
     }
@@ -66,20 +71,29 @@ public final class G6CGMManager: CGMManager {
 
     private let lockedState: Locked<G6CGMManagerState>
 
-    public private(set) var session: TransmitterSession?
+    public private(set) var session: (any TransmitterSessioning)?
 
     /// Commands queued for the next connection cycle.
-    private let lockedPendingCommands: Locked<[Command]> = Locked([])
+    private let lockedCommandQueue: Locked<CommandQueue> = Locked(CommandQueue())
+
+    /// The command handed to the session and not yet answered. Held so a
+    /// flagged command whose send fails can be reported to the user.
+    private let lockedInFlightCommand: Locked<QueuedCommand?> = Locked(nil)
 
     /// Response code from a session start awaiting confirmation. The reply
     /// alone does not say whether a session began, so it is held until the
     /// transmitter's state settles the question.
     private var unverifiedSessionStart: SessionStartResponse?
 
+    /// The session a user stop just ended. The cycle that sent the stop read
+    /// the time before it, so its reading still shows that session.
+    private let lockedJustStoppedSession: Locked<(start: Date, stoppedAt: Date)?> = Locked(nil)
+
     /// Alerts currently raised, so an ongoing condition is not re-issued on
     /// every connection. In memory only: on relaunch the first evaluation
-    /// re-raises whatever still applies.
-    var raisedAlerts: Set<G6Alert> = []
+    /// re-raises whatever still applies. Locked: evaluations run on the
+    /// peripheral queue and on the host's plugin queue.
+    let lockedRaisedAlerts: Locked<Set<G6Alert>> = Locked([])
 
     var delegateForAlerts: WeakSynchronizedDelegate<CGMManagerDelegate> { delegate }
 
@@ -132,7 +146,8 @@ public final class G6CGMManager: CGMManager {
 
     public init(state: G6CGMManagerState) {
         self.lockedState = Locked(state)
-        lockedPendingCommands.mutate { $0 = state.pendingCommands.compactMap(Command.init(rawValue:)) }
+        self.lockedLogDeviceID = Locked(state.transmitterID)
+        lockedCommandQueue.mutate { $0 = CommandQueue(rawValues: state.pendingCommands) }
         startSession()
     }
 
@@ -149,7 +164,8 @@ public final class G6CGMManager: CGMManager {
         }
 
         self.lockedState = Locked(state)
-        lockedPendingCommands.mutate { $0 = state.pendingCommands.compactMap(Command.init(rawValue:)) }
+        self.lockedLogDeviceID = Locked(state.transmitterID)
+        lockedCommandQueue.mutate { $0 = CommandQueue(rawValues: state.pendingCommands) }
         startSession()
     }
 
@@ -167,7 +183,31 @@ public final class G6CGMManager: CGMManager {
         }
         set {
             delegate.delegate = newValue
+            if newValue != nil {
+                attachLogSink()
+            }
         }
+    }
+
+    /// The transmitter ID for host log lines. The log sink must not read
+    /// `state`: a line logged inside `mutateState` would take its lock again.
+    private let lockedLogDeviceID: Locked<String>
+
+    /// Sends every log line to the host's device log, as G7SensorKit does.
+    private func attachLogSink() {
+        G6Logger.shared.attach(owner: self) { [weak self] category, level, message in
+            guard let self else {
+                return
+            }
+            self.cgmManagerDelegate?.deviceManager(
+                self,
+                logEventForDeviceIdentifier: self.lockedLogDeviceID.value,
+                type: level == .error ? .error : .connection,
+                message: "[\(category)] \(message)",
+                completion: nil
+            )
+        }
+        logStateSnapshot()
     }
 
     public var delegateQueue: DispatchQueue! {
@@ -186,6 +226,8 @@ public final class G6CGMManager: CGMManager {
             "## G6CGMManager",
             "transmitterID: \(state.transmitterID)",
             "model: \(state.deviceModel)",
+            "mode: \(state.passiveModeEnabled ? "passive" : "direct")",
+            "transmitterSlot: \(state.transmitterSlot.rawValue) (effective \(state.effectiveTransmitterSlot.rawValue))",
             "firmware: \(state.firmwareVersion ?? "unknown")",
             "isAnubis: \(state.isAnubis)",
             "sensorStartDate: \(String(describing: state.sensorStartDate))",
@@ -193,7 +235,6 @@ public final class G6CGMManager: CGMManager {
             "transmitterStartDate: \(String(describing: state.transmitterStartDate))",
             "isInWarmup: \(state.isInWarmup)",
             "latestReadingDate: \(String(describing: state.latestReading?.date))",
-            "shareUploadEnabled: \(state.shareUploadEnabled)",
             session.map(String.init(reflecting:)) ?? "No session",
         ].joined(separator: "\n")
     }
@@ -205,6 +246,11 @@ public final class G6CGMManager: CGMManager {
         let oldValue = lockedState.value
         let newValue = lockedState.mutate { state in
             changes(&state)
+            state.clearResolvedUndeliveredCommands()
+        }
+
+        if newValue.transmitterID != oldValue.transmitterID {
+            lockedLogDeviceID.value = newValue.transmitterID
         }
 
         if newValue != oldValue {
@@ -229,7 +275,7 @@ public final class G6CGMManager: CGMManager {
     private func describeStartRefusal(_ code: SessionStartResponse) -> String {
         if state.isTransmitterExpired, let expiration = state.transmitterExpirationDate {
             return String(
-                format: LocalizedString("This transmitter reached the end of its %d-day life on %@ and can no longer start a sensor session. A new transmitter is needed.", comment: "Explanation when an expired transmitter refuses a session start (1: lifetime days, 2: expiry date)"),
+                format: LocalizedString("This transmitter reached the end of its %d-day life on %@. It cannot start a sensor session. You need a new transmitter.", comment: "Explanation when an expired transmitter refuses a session start (1: lifetime days, 2: expiry date)"),
                 Int(state.transmitterLifetime / 86400),
                 DateFormatter.localizedString(from: expiration, dateStyle: .medium, timeStyle: .none)
             )
@@ -239,18 +285,18 @@ public final class G6CGMManager: CGMManager {
         case .staleStartCommand:
             return LocalizedString("The transmitter did not accept the start time. Try starting the sensor again.", comment: "Session start refused as stale")
         default:
-            return LocalizedString("The transmitter did not start a sensor session. Try again, and check that the transmitter is clicked firmly into the sensor holder.", comment: "Session start refused for an unclear reason")
+            return LocalizedString("The transmitter did not start a sensor session. Check that the transmitter is firmly in the sensor holder. Then try again.", comment: "Session start refused for an unclear reason")
         }
     }
 
-    /// Records a setup-flow event, so an exported log explains what the user
-    /// did as well as what the radio did.
+    /// Records a setup-flow event, so the log explains what the user did as
+    /// well as what the radio did.
     public func logSetupEvent(_ message: String) {
         log.default("Setup: %{public}@", message)
     }
 
-    /// Writes the current configuration into the log, so an exported file
-    /// explains the state the traffic came from.
+    /// Writes the current configuration into the log, so the log explains
+    /// the state the traffic came from.
     public func logStateSnapshot() {
         log.default("State snapshot: %{public}@", debugDescription)
     }
@@ -274,12 +320,14 @@ public final class G6CGMManager: CGMManager {
             for observer in observers {
                 observer.g6CGMManagerDidUpdateState(self)
             }
+            NotificationCenter.default.post(name: Self.statusDidChange, object: self)
         }
     }
 
     // MARK: - Session management
 
-    private func startSession() {
+    /// - Parameter previous: a stopped session whose radio the new one takes over.
+    private func startSession(reusingConnectionOf previous: (any TransmitterSessioning)? = nil) {
         #if targetEnvironment(simulator)
         // CoreBluetooth cannot reach a transmitter in the simulator, so run
         // the stand-in instead of waiting on a connection that cannot happen.
@@ -287,37 +335,71 @@ public final class G6CGMManager: CGMManager {
         return
         #else
         connectionPhase = .searching
-        let session = TransmitterSession(id: state.transmitterID, peripheralIdentifier: state.peripheralIdentifier)
+        let session: any TransmitterSessioning
+        if state.passiveModeEnabled {
+            session = PassiveTransmitterSession(
+                id: state.transmitterID,
+                peripheralIdentifier: state.peripheralIdentifier,
+                activationDate: state.transmitterStartDate,
+                reusingConnectionOf: previous
+            )
+        } else {
+            let active = TransmitterSession(
+                id: state.transmitterID,
+                peripheralIdentifier: state.peripheralIdentifier,
+                reusingConnectionOf: previous
+            )
+            active.commandSource = self
+            active.slot = state.effectiveTransmitterSlot
+            session = active
+        }
         session.delegate = self
-        session.commandSource = self
         self.session = session
         session.start()
         #endif
     }
 
     /// Queues a device command for the next connection cycle.
-    public func enqueue(_ command: Command) {
+    ///
+    /// - Parameter notifyIfUndelivered: for commands the user is relying on
+    ///   — a stop they believe has ended the session, a calibration they
+    ///   believe was applied. The user is alerted if one has not gone out
+    ///   within a few connection cycles, or fails to send, or expires unsent.
+    ///   A failed or expired command is never retried: the user decides.
+    public func enqueue(_ command: Command, notifyIfUndelivered: Bool = false) {
+        // A passive session never writes, so a command could never be
+        // delivered. The UI hides the command rows in passive mode; this is
+        // the backstop.
+        guard !state.passiveModeEnabled else {
+            log.error("Dropping command %{public}@: passive mode cannot write to the transmitter", String(describing: command))
+            return
+        }
+        guard !state.configuredByAnotherController else {
+            log.error("Dropping command %{public}@: the session belongs to the controller that shared this transmitter", String(describing: command))
+            return
+        }
+
         // Newest wins. Repeated trips through setup used to stack session
         // starts — seven went out in one connection — and because the queue
         // is persisted, a stale code-less start could reach the transmitter
         // ahead of the one carrying the sensor code the user actually typed.
         var superseded = 0
-        lockedPendingCommands.mutate { commands in
-            let before = commands.count
-            commands.removeAll { $0.supersededBy(command) }
-            superseded = before - commands.count
-            commands.append(command)
+        lockedCommandQueue.mutate { queue in
+            superseded = queue.enqueue(command, notifyIfUndelivered: notifyIfUndelivered)
         }
 
         if superseded > 0 {
             log.default("Replaced %d queued command(s) with %{public}@", superseded, String(describing: command))
+        } else {
+            log.default("Queued %{public}@", String(describing: command))
         }
 
         mutateState { state in
-            state.pendingCommands.removeAll { raw in
-                Command(rawValue: raw).map { $0.supersededBy(command) } ?? true
-            }
-            state.pendingCommands.append(command.rawValue)
+            state.pendingCommands = self.lockedCommandQueue.value.rawValues
+
+            // Asking again is the user's answer to an earlier one that did
+            // not get through.
+            state.undeliveredCommands.removeAll { $0.entry.command.supersededBy(command) }
 
             // Reflect the entered code straight away. Waiting until the
             // transmitter answered meant the screen said "Not used" for as
@@ -330,6 +412,40 @@ public final class G6CGMManager: CGMManager {
 
         // Nudge the connection in case it is idle.
         session?.start()
+
+        #if targetEnvironment(simulator)
+        // No link will ever drain the queue in the simulator; apply the
+        // command to state directly, mirroring didComplete on hardware,
+        // so End Sensor / Start New Sensor work end-to-end there. Remove
+        // this command, not the head: a queue restored from older state
+        // may hold others ahead of it.
+        lockedCommandQueue.mutate { $0.remove(command) }
+        if case .stopSensor = command, state.sensorStartDate != nil {
+            let sensorEnded = PersistedCgmEvent(
+                date: Date(),
+                type: .sensorEnd,
+                deviceIdentifier: state.transmitterID,
+                failureMessage: LocalizedString("Stopped by user", comment: "Reason recorded when a session ends because the user stopped it")
+            )
+            delegate.notify { delegate in
+                delegate?.cgmManager(self, hasNew: [sensorEnded])
+            }
+        }
+        mutateState { state in
+            state.pendingCommands = self.lockedCommandQueue.value.rawValues
+            switch command {
+            case .stopSensor:
+                state.sensorStartDate = nil
+                state.sensorCode = nil
+            case .startSensor(let date, let sensorCode):
+                state.sensorCode = sensorCode.carriesParameters ? sensorCode.code : nil
+                state.sensorStartDate = date
+                    .addingTimeInterval(-(state.warmupPeriod - G6CGMManager.simulatedWarmupRemaining))
+            case .calibrateSensor, .resetTransmitter:
+                break
+            }
+        }
+        #endif
     }
 
     public func setSensorLifeDays(_ days: Int) {
@@ -338,16 +454,59 @@ public final class G6CGMManager: CGMManager {
         }
     }
 
-    public func setShareUploadEnabled(_ enabled: Bool) {
-        mutateState { state in
-            state.shareUploadEnabled = enabled
+    /// Takes effect on the next authentication.
+    public func setTransmitterSlot(_ slot: TransmitterSlot) {
+        guard slot != state.transmitterSlot else {
+            return
         }
+
+        log.default("Bluetooth slot changed to %d", Int(slot.rawValue))
+        mutateState { state in
+            state.transmitterSlot = slot
+        }
+        applyTransmitterSlot()
+    }
+
+    private func applyTransmitterSlot() {
+        (session as? TransmitterSession)?.slot = state.effectiveTransmitterSlot
     }
 
     public func setShouldSyncToRemoteService(_ enabled: Bool) {
         mutateState { state in
             state.shouldSyncToRemoteService = enabled
         }
+    }
+
+    /// Switches between passive (observe the Dexcom app's session) and direct
+    /// (own the transmitter) mode. The live session can't change nature, so
+    /// it is torn down and rebuilt as the other kind.
+    public func setPassiveModeEnabled(_ enabled: Bool) {
+        guard enabled != state.passiveModeEnabled else {
+            return
+        }
+
+        log.default("Switching to %{public}@ mode", enabled ? "passive" : "direct")
+
+        // Commands belong to the mode they were queued in: replayed later they
+        // could stop a session the Dexcom app has since started.
+        lockedCommandQueue.mutate { $0.removeAll() }
+        lockedInFlightCommand.mutate { $0 = nil }
+
+        // Detached before stopping, so an in-flight cycle can neither dequeue
+        // nor report an error into the new mode.
+        let previous = session
+        previous?.delegate = nil
+        (previous as? TransmitterSession)?.commandSource = nil
+        previous?.stop()
+        session = nil
+
+        mutateState { state in
+            state.passiveModeEnabled = enabled
+            state.pendingCommands = []
+            state.undeliveredCommands = []
+        }
+
+        startSession(reusingConnectionOf: previous)
     }
 
     /// Switches to a different transmitter without tearing down the CGM.
@@ -365,22 +524,17 @@ public final class G6CGMManager: CGMManager {
                 date: Date(),
                 type: .sensorEnd,
                 deviceIdentifier: previousID,
-                failureMessage: LocalizedString("Ended because the transmitter was replaced", comment: "Reason recorded when a session ends due to a transmitter swap")
+                failureMessage: LocalizedString("Ended because you replaced the transmitter", comment: "Reason recorded when a session ends due to a transmitter swap")
             )
             delegate.notify { delegate in
                 delegate?.cgmManager(self, hasNew: [sensorEnded])
             }
 
-            // Best effort: if the old transmitter happens to be connected
-            // right now, tell it to stop. Once it is off the sensor there is
-            // nothing to send to, so this is not worth waiting on.
-            if connectionPhase == .connected {
-                log.default("Old transmitter still connected; sending session stop before switching")
-                session?.commandSource = self
-                lockedPendingCommands.mutate { $0 = [.stopSensor(at: Date())] }
-            } else {
-                log.default("Old transmitter not connected; its session is left as-is")
-            }
+            // No stop is sent to the old transmitter: commands go out only
+            // in a connection cycle, and the session is stopped below. It is
+            // off the sensor by now, and waiting up to five minutes for its
+            // next cycle is not worth holding up the swap.
+            log.default("Leaving the old transmitter's session as-is")
         }
 
         // Record the end of the old transmitter before its dates are cleared,
@@ -401,8 +555,9 @@ public final class G6CGMManager: CGMManager {
         // middle of the state reset. The session itself is kept and pointed at
         // the new transmitter — the radio does not need rebuilding for a swap.
         session?.stop()
-        lockedPendingCommands.mutate { $0.removeAll() }
-        raisedAlerts = []
+        lockedCommandQueue.mutate { $0.removeAll() }
+        lockedInFlightCommand.mutate { $0 = nil }
+        lockedRaisedAlerts.mutate { $0 = [] }
 
         mutateState { state in
             state.transmitterID = id
@@ -415,9 +570,13 @@ public final class G6CGMManager: CGMManager {
             state.latestReading = nil
             state.recentReadings = []
             state.pendingCommands = []
+            state.undeliveredCommands = []
             state.lastSessionStartFailure = nil
             state.battery = nil
+            state.algorithmStateDate = nil
         }
+
+        applyTransmitterSlot()
 
         connectionPhase = .searching
 
@@ -442,7 +601,7 @@ public final class G6CGMManager: CGMManager {
         }
     }
 
-    public func delete(completion: @escaping () -> Void) {
+    public func delete() async {
         #if targetEnvironment(simulator)
         simulationTimer?.invalidate()
         simulationTimer = nil
@@ -450,19 +609,38 @@ public final class G6CGMManager: CGMManager {
         session?.stop()
         session = nil
 
-        // Best-effort credential cleanup; failure to delete must not block.
-        try? G6ShareCredentialStore(transmitterID: state.transmitterID).delete()
+        let delegate = cgmManagerDelegate
+        for alert in G6Alert.allCases {
+            await delegate?.retractAlert(identifier: Alert.Identifier(managerIdentifier: Self.pluginIdentifier, alertIdentifier: alert.identifier))
+        }
+        lockedRaisedAlerts.mutate { $0 = [] }
+        Self.deleteLegacyShareCredentials()
+        await delegate?.cgmManagerWantsDeletion(self)
+    }
 
-        notifyDelegateOfDeletion(completion: completion)
+    /// Removes Dexcom Share credentials that older builds saved, for every transmitter.
+    private static func deleteLegacyShareCredentials() {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "org.nightscout.G6SensorKit.shareCredentials"
+        ]
+        SecItemDelete(query as CFDictionary)
     }
 
     // MARK: - CGMManager
 
     public var providesBLEHeartbeat: Bool {
-        // The owned connection wakes the app roughly every 5 minutes.
+        // Direct mode: the owned connection wakes the app roughly every
+        // 5 minutes. Passive mode: the Dexcom app drives the cadence, so the
+        // host's own timer must keep ticking.
         // Loop uses this to suppress the pump's timer tick; Trio dev reads it
         // through FetchGlucoseManager.
-        return true
+        return !state.passiveModeEnabled
+    }
+
+    /// In passive mode the Dexcom app alerts; in direct mode the host does.
+    public var providesOwnGlucoseAlerts: Bool {
+        return state.passiveModeEnabled
     }
 
     public var shouldSyncToRemoteService: Bool {
@@ -479,9 +657,29 @@ public final class G6CGMManager: CGMManager {
     public var cgmManagerStatus: CGMManagerStatus {
         return CGMManagerStatus(
             hasValidSensorSession: hasValidSensorSession,
+            inSensorWarmup: state.sensorStartDate != nil && state.isInWarmup,
+            isInoperable: isInoperable,
             lastCommunicationDate: state.latestReading?.date,
             device: device
         )
+    }
+
+    public var inSignalLoss: Bool {
+        guard state.sensorStartDate != nil, !state.isInWarmup, let date = state.latestReading?.date else {
+            return false
+        }
+        return Date().timeIntervalSince(date) > Self.signalLossInterval
+    }
+
+    public var isInoperable: Bool {
+        // An expired transmitter keeps reading the session it is running.
+        if state.isSensorFailed || (state.isTransmitterExpired && !state.hasActiveSession) {
+            return true
+        }
+        guard state.sensorStartDate != nil, let expiration = state.sensorExpirationDate else {
+            return false
+        }
+        return expiration <= Date()
     }
 
     public var device: HKDevice? {
@@ -516,19 +714,28 @@ public final class G6CGMManager: CGMManager {
         // session delegate on BLE events.
         session?.start()
 
-        if let lastDate = state.latestReading?.date {
-            let gap = Date().timeIntervalSince(lastDate)
-            if gap > Self.backfillGapThreshold {
-                let end = Date()
-                let start = max(lastDate, end.addingTimeInterval(-Self.backfillWindow))
-                session?.requestedBackfillWindow = DateInterval(start: start, end: end)
-            }
-        }
+        // Time-based alerts — signal loss, a command that has not got
+        // through — must not wait for a connection that may never come.
+        evaluateAlerts()
 
-        if let last = state.battery?.date, Date().timeIntervalSince(last) < Self.batteryReadInterval {
-            // Battery was read recently.
-        } else {
-            session?.shouldReadBattery = true
+        // Backfill requests and battery reads are writes; passive mode
+        // cannot perform them and picks up whatever the driving client asks
+        // for instead.
+        if let session = session as? TransmitterSession {
+            if let lastDate = state.latestReading?.date {
+                let gap = Date().timeIntervalSince(lastDate)
+                if gap > Self.backfillGapThreshold {
+                    let end = Date()
+                    let start = max(lastDate, end.addingTimeInterval(-Self.backfillWindow))
+                    session.requestedBackfillWindow = DateInterval(start: start, end: end)
+                }
+            }
+
+            if let last = state.battery?.date, Date().timeIntervalSince(last) < Self.batteryReadInterval {
+                // Battery was read recently.
+            } else {
+                session.shouldReadBattery = true
+            }
         }
 
         completion(.noData)
@@ -536,11 +743,19 @@ public final class G6CGMManager: CGMManager {
 
     // MARK: - AlertResponder / AlertSoundVendor
 
-    public func acknowledgeAlert(alertIdentifier: Alert.AlertIdentifier, completion: @escaping (Error?) -> Void) {
-        G6Alert(rawValue: alertIdentifier).map { alert in
+    public func acknowledgeAlert(alertIdentifier: Alert.AlertIdentifier) async throws {
+        let alert = G6Alert(rawValue: alertIdentifier)
+        alert.map { alert in
             log.default("Acknowledged alert: %{public}@", alert.rawValue)
         }
-        completion(nil)
+        if alert == .commandFailed {
+            mutateState { state in
+                // The alert named every outstanding record, so all were seen.
+                for index in state.undeliveredCommands.indices {
+                    state.undeliveredCommands[index].acknowledged = true
+                }
+            }
+        }
     }
 
     public func getSoundBaseURL() -> URL? {
@@ -553,11 +768,59 @@ public final class G6CGMManager: CGMManager {
 }
 
 
+// MARK: - DeviceConfigurationSharing
+
+extension G6CGMManager: DeviceConfigurationSharing {
+
+    /// Reads the transmitter another controller shares, on the slot that
+    /// controller picked so the two never take each other's connection.
+    public convenience init?(adopting configuration: SharedDeviceConfiguration, localState: [String: Any]?) {
+        guard let state = G6CGMManagerState.adopted(from: configuration.state) else {
+            return nil
+        }
+        self.init(state: state)
+    }
+
+    public func exportConfiguration() -> SharedDeviceConfiguration {
+        return SharedDeviceConfiguration(managerIdentifier: pluginIdentifier, asOf: Date(), state: state.sharedState)
+    }
+
+    public var isConfigurationSharingEnabled: Bool {
+        return state.watchDirectReadEnabled
+    }
+
+    /// Later calibrations skip straight to the entry page.
+    public func markCalibrationAdviceSeen() {
+        guard !state.calibrationAdviceSeen else {
+            return
+        }
+        mutateState { state in
+            state.calibrationAdviceSeen = true
+        }
+    }
+
+    public func setWatchDirectReadEnabled(_ enabled: Bool) {
+        guard enabled != state.watchDirectReadEnabled else {
+            return
+        }
+        log.default("Read on Apple Watch turned %{public}@ (watch slot %d)", enabled ? "on" : "off", state.secondaryTransmitterSlot.rawValue)
+        mutateState { state in
+            state.watchDirectReadEnabled = enabled
+        }
+    }
+
+    /// Re-arms the connection, for a host woken in the background.
+    public func recheckAcquisition() {
+        session?.start()
+    }
+}
+
+
 // MARK: - TransmitterSessionDelegate
 
 extension G6CGMManager: TransmitterSessionDelegate {
 
-    public func transmitterSessionDidConnect(_ session: TransmitterSession) {
+    public func transmitterSessionDidConnect(_ session: any TransmitterSessioning) {
         log.default("Connected to transmitter")
         connectionPhase = .connected
         // Expiry and signal loss are time-based: without this they would only
@@ -565,7 +828,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
         evaluateAlerts()
     }
 
-    public func transmitterSession(_ session: TransmitterSession, didError error: Error) {
+    public func transmitterSession(_ session: any TransmitterSessioning, didError error: Error) {
         log.error("Session error: %{public}@", String(describing: error))
         connectionPhase = .searching
         delegate.notify { delegate in
@@ -573,8 +836,13 @@ extension G6CGMManager: TransmitterSessionDelegate {
         }
     }
 
-    public func transmitterSession(_ session: TransmitterSession, didRead glucose: Glucose) {
+    public func transmitterSession(_ session: any TransmitterSessioning, didRead glucose: Glucose) {
         reconcileSession(with: glucose)
+
+        // The Dexcom app can read glucose twice in one connection.
+        guard syncIdentifier(for: glucose) != state.latestReading?.syncIdentifier else {
+            return
+        }
 
         guard let sample = newGlucoseSample(from: glucose) else {
             // Unreliable value: tell the host explicitly so it can surface
@@ -590,7 +858,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
         deliver([sample])
     }
 
-    public func transmitterSession(_ session: TransmitterSession, didReadBackfill glucose: [Glucose]) {
+    public func transmitterSession(_ session: any TransmitterSessioning, didReadBackfill glucose: [Glucose]) {
         let samples = glucose.compactMap { newGlucoseSample(from: $0) }
 
         guard !samples.isEmpty else {
@@ -601,7 +869,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
         deliver(samples)
     }
 
-    public func transmitterSession(_ session: TransmitterSession, didReadTransmitterVersion message: TransmitterVersionRxMessage) {
+    public func transmitterSession(_ session: any TransmitterSessioning, didReadTransmitterVersion message: TransmitterVersionRxMessage) {
         let firmware = message.firmwareVersion.map(String.init).joined(separator: ".")
         let wasAnubis = state.isAnubis
 
@@ -613,20 +881,27 @@ extension G6CGMManager: TransmitterSessionDelegate {
         if state.isAnubis && !wasAnubis {
             log.default("Anubis-modified transmitter detected (expiry %d days)", Int(message.transmitterExpiryInDays))
         }
+
+        if state.isAnubis != wasAnubis {
+            applyTransmitterSlot()
+        }
     }
 
-    public func transmitterSession(_ session: TransmitterSession, didReadTransmitterTime activationDate: Date) {
-        // Authentication succeeded. Record it now rather than waiting for a
-        // glucose reading: a stopped or failed sensor never produces one, and
-        // pairing would appear to hang even though the transmitter is talking.
+    public func transmitterSession(_ session: any TransmitterSessioning, didReadTransmitterTime activationDate: Date) {
+        // In direct mode this is the proof authentication succeeded; in
+        // passive mode it is the first observed time frame. Record it now
+        // rather than waiting for a glucose reading: a stopped or failed
+        // sensor never produces one, and pairing would appear to hang even
+        // though the transmitter is talking.
         log.default("Transmitter clock read; activation %{public}@", String(describing: activationDate))
 
         mutateState { state in
             state.transmitterStartDate = activationDate
         }
+        connectionPhase = .connected
     }
 
-    public func transmitterSession(_ session: TransmitterSession, didReadBattery message: BatteryStatusRxMessage) {
+    public func transmitterSession(_ session: any TransmitterSessioning, didReadBattery message: BatteryStatusRxMessage) {
         log.default("Battery: A %d, B %d, resist %d", Int(message.voltageA), Int(message.voltageB), Int(message.resist))
 
         mutateState { state in
@@ -636,17 +911,17 @@ extension G6CGMManager: TransmitterSessionDelegate {
         evaluateAlerts()
     }
 
-    public func transmitterSession(_ session: TransmitterSession, didReadUnknownData data: Data) {
+    public func transmitterSession(_ session: any TransmitterSessioning, didReadUnknownData data: Data) {
         log.error("Unknown data received (%d bytes)", data.count)
     }
 
-    public func transmitterSession(_ session: TransmitterSession, didUpdatePeripheralIdentifier identifier: UUID?) {
+    public func transmitterSession(_ session: any TransmitterSessioning, didUpdatePeripheralIdentifier identifier: UUID?) {
         mutateState { state in
             state.peripheralIdentifier = identifier
         }
     }
 
-    public func transmitterSessionDidRequestBond(_ session: TransmitterSession) {
+    public func transmitterSessionDidRequestBond(_ session: any TransmitterSessioning) {
         log.default("Bond requested; user must accept the pairing prompt")
         connectionPhase = .awaitingPairing
     }
@@ -656,6 +931,19 @@ extension G6CGMManager: TransmitterSessionDelegate {
     /// Tracks transmitter/sensor start dates and emits lifecycle events when
     /// they change. A start date differing by more than 15 seconds means a
     /// different session (fact borrowed from xDrip's reconciliation window).
+    /// The reading's session start, minus the one a user stop just ended:
+    /// restoring it would send the host start and then a second end.
+    private func sessionStart(of glucose: Glucose, tolerance: TimeInterval) -> Date? {
+        guard let start = glucose.sessionStartDate, let stopped = lockedJustStoppedSession.value else {
+            return glucose.sessionStartDate
+        }
+        guard Date().timeIntervalSince(stopped.stoppedAt) < .minutes(2) else {
+            lockedJustStoppedSession.mutate { $0 = nil }
+            return start
+        }
+        return abs(start.timeIntervalSince(stopped.start)) <= tolerance ? nil : start
+    }
+
     private func reconcileSession(with glucose: Glucose) {
         let tolerance: TimeInterval = 15
 
@@ -663,6 +951,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
 
         let previousTransmitterStart = state.transmitterStartDate
         let previousSensorStart = state.sensorStartDate
+        let sessionStartDate = sessionStart(of: glucose, tolerance: tolerance)
 
         if previousTransmitterStart == nil ||
             abs(previousTransmitterStart!.timeIntervalSince(glucose.activationDate)) > tolerance {
@@ -674,7 +963,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
             ))
         }
 
-        if let sessionStart = glucose.sessionStartDate {
+        if let sessionStart = sessionStartDate {
             if previousSensorStart == nil ||
                 abs(previousSensorStart!.timeIntervalSince(sessionStart)) > tolerance {
                 events.append(PersistedCgmEvent(
@@ -697,8 +986,9 @@ extension G6CGMManager: TransmitterSessionDelegate {
 
         mutateState { state in
             state.transmitterStartDate = glucose.activationDate
-            state.sensorStartDate = glucose.sessionStartDate
+            state.sensorStartDate = sessionStartDate
             state.algorithmStateRawValue = glucose.calibrationStateRawValue
+            state.algorithmStateDate = Date()
 
             // The transmitter's state is the verdict on a start attempt.
             let algorithmState = CalibrationState(rawValue: glucose.calibrationStateRawValue)
@@ -707,7 +997,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
             } else if let code = self.unverifiedSessionStart, !code.isAccepted {
                 state.lastSessionStartFailure = self.describeStartRefusal(code)
             }
-            if glucose.sessionStartDate == nil {
+            if sessionStartDate == nil {
                 state.sensorCode = nil
             }
         }
@@ -777,11 +1067,11 @@ extension G6CGMManager: TransmitterSessionDelegate {
 
         return NewGlucoseSample(
             date: glucose.readDate,
-            quantity: HKQuantity(unit: .milligramsPerDeciliter, doubleValue: value),
+            quantity: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: value),
             condition: glucoseCondition(for: value),
             trend: glucoseTrend(for: glucose),
             trendRate: glucose.trendRateMgDLPerMinute.map {
-                HKQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: $0)
+                LoopQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: $0)
             },
             isDisplayOnly: glucose.isDisplayOnly,
             wasUserEntered: false,
@@ -803,27 +1093,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
     }
 
     private func glucoseTrend(for glucose: Glucose) -> GlucoseTrend? {
-        guard let rate = glucose.trendRateMgDLPerMinute else {
+        guard let arrow = G6TrendArrow(dexcomRateMgDLPerMinute: glucose.trendRateMgDLPerMinute) else {
             return nil
         }
-
-        // Standard Dexcom trend arrow thresholds in (mg/dL)/min.
-        switch rate {
-        case ..<(-3):
-            return .downDownDown
-        case ..<(-2):
-            return .downDown
-        case ..<(-1):
-            return .down
-        case ..<1:
-            return .flat
-        case ..<2:
-            return .up
-        case ..<3:
-            return .upUp
-        default:
-            return .upUpUp
-        }
+        return GlucoseTrend(rawValue: arrow.rawValue)
     }
 }
 
@@ -832,47 +1105,71 @@ extension G6CGMManager: TransmitterSessionDelegate {
 
 extension G6CGMManager: TransmitterCommandSource {
 
-    public func dequeuePendingCommand(for session: TransmitterSession) -> Command? {
-        var next: Command?
-        var dropped: [Command] = []
-        lockedPendingCommands.mutate { commands in
-            // A calibration is only meaningful next to the fingerstick it came
-            // from; xDrip uses the same five-minute window. Sending a stale one
-            // would teach the sensor from a value that no longer holds.
-            while let candidate = commands.first {
-                commands.removeFirst()
-                if case .calibrateSensor(_, let date) = candidate,
-                   Date().timeIntervalSince(date) > .minutes(5) {
-                    dropped.append(candidate)
-                    continue
-                }
-                next = candidate
-                break
-            }
+    public func dequeuePendingCommand(for session: any TransmitterSessioning) -> Command? {
+        guard !state.passiveModeEnabled, session === self.session else {
+            return nil
         }
 
-        for command in dropped {
-            log.default("Dropping stale command: %{public}@", String(describing: command))
+        var next: QueuedCommand?
+        var dropped: [QueuedCommand] = []
+        lockedCommandQueue.mutate { queue in
+            (next, dropped) = queue.dequeueEntry()
+        }
+        lockedInFlightCommand.mutate { $0 = next }
+
+        for entry in dropped {
+            log.default("Dropping stale command: %{public}@", String(describing: entry.command))
+        }
+        if let expired = dropped.last(where: \.notifyIfUndelivered) {
+            recordUndelivered(expired, reason: .expired)
+        }
+
+        if next != nil || !dropped.isEmpty {
             mutateState { state in
-                if !state.pendingCommands.isEmpty {
-                    state.pendingCommands.removeFirst()
-                }
+                state.pendingCommands = self.lockedCommandQueue.value.rawValues
             }
         }
 
-        if next != nil {
-            mutateState { state in
-                if !state.pendingCommands.isEmpty {
-                    state.pendingCommands.removeFirst()
-                }
-            }
-        }
-
-        return next
+        return next?.command
     }
 
-    public func transmitterSession(_ session: TransmitterSession, didFail command: Command, with error: Error) {
+    /// Drops calibrations past the stale window while they wait for a
+    /// connection, and reports a flagged one as not applied.
+    func expireStaleCommands(now: Date = Date()) {
+        var dropped: [QueuedCommand] = []
+        lockedCommandQueue.mutate { queue in
+            dropped = queue.removeStale(now: now)
+        }
+        guard !dropped.isEmpty else {
+            return
+        }
+
+        for entry in dropped {
+            log.default("Dropping stale command: %{public}@", String(describing: entry.command))
+        }
+        mutateState { state in
+            state.pendingCommands = self.lockedCommandQueue.value.rawValues
+        }
+        if let expired = dropped.last(where: \.notifyIfUndelivered) {
+            recordUndelivered(expired, reason: .expired)
+        }
+    }
+
+    public func transmitterSession(_ session: any TransmitterSessioning, didFail command: Command, with error: Error) {
         log.error("Command failed: %{public}@ — %{public}@", String(describing: command), String(describing: error))
+
+        // Not retried, whatever the command: by the next connection a stop
+        // or start may no longer be what the user wants, and a calibration
+        // would no longer match the blood it was measured from.
+        var inFlight: QueuedCommand?
+        lockedInFlightCommand.mutate { value in
+            inFlight = value
+            value = nil
+        }
+
+        if let entry = inFlight, entry.command == command, entry.notifyIfUndelivered {
+            recordUndelivered(entry, reason: .sendFailed)
+        }
 
         if case .startSensor = command {
             // Genuine delivery failures only; a refusal that still produced a
@@ -884,8 +1181,23 @@ extension G6CGMManager: TransmitterCommandSource {
         }
     }
 
-    public func transmitterSession(_ session: TransmitterSession, didComplete command: Command, response: TransmitterRxMessage?) {
+    /// Notes a flagged command that will not reach the transmitter, so the
+    /// user is alerted and can decide whether to ask again.
+    private func recordUndelivered(_ entry: QueuedCommand, reason: UndeliveredCommand.Reason) {
+        log.error("Not delivered (%{public}@): %{public}@", reason.rawValue, String(describing: entry.command))
+
+        // A fresh failure deserves its own alert even if an earlier one is
+        // still showing; the host replaces it under the same identifier.
+        lockedRaisedAlerts.mutate { $0.remove(.commandFailed) }
+
+        mutateState { state in
+            state.recordUndelivered(UndeliveredCommand(entry: entry, reason: reason))
+        }
+    }
+
+    public func transmitterSession(_ session: any TransmitterSessioning, didComplete command: Command, response: TransmitterRxMessage?) {
         log.default("Command completed: %{public}@", String(describing: command))
+        lockedInFlightCommand.mutate { $0 = nil }
 
         switch command {
         case .startSensor(_, let sensorCode):
@@ -900,6 +1212,18 @@ extension G6CGMManager: TransmitterCommandSource {
                 state.lastSessionStartFailure = nil
             }
         case .stopSensor:
+            if let start = state.sensorStartDate {
+                lockedJustStoppedSession.mutate { $0 = (start, Date()) }
+                let sensorEnded = PersistedCgmEvent(
+                    date: Date(),
+                    type: .sensorEnd,
+                    deviceIdentifier: state.transmitterID,
+                    failureMessage: LocalizedString("Stopped by user", comment: "Reason recorded when a session ends because the user stopped it")
+                )
+                delegate.notify { delegate in
+                    delegate?.cgmManager(self, hasNew: [sensorEnded])
+                }
+            }
             mutateState { state in
                 state.sensorStartDate = nil
                 state.sensorCode = nil
@@ -922,23 +1246,15 @@ struct G6GlucoseDisplay: GlucoseDisplayable {
     }
 
     var trendType: GlucoseTrend? {
-        guard let rate = reading.trendRateMgDLPerMinute else {
+        guard let arrow = G6TrendArrow(dexcomRateMgDLPerMinute: reading.trendRateMgDLPerMinute) else {
             return nil
         }
-        switch rate {
-        case ..<(-3): return .downDownDown
-        case ..<(-2): return .downDown
-        case ..<(-1): return .down
-        case ..<1: return .flat
-        case ..<2: return .up
-        case ..<3: return .upUp
-        default: return .upUpUp
-        }
+        return GlucoseTrend(rawValue: arrow.rawValue)
     }
 
-    var trendRate: HKQuantity? {
+    var trendRate: LoopQuantity? {
         return reading.trendRateMgDLPerMinute.map {
-            HKQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: $0)
+            LoopQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: $0)
         }
     }
 

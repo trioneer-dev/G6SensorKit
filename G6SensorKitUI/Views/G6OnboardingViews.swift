@@ -19,6 +19,21 @@ import LoopKitUI
 import G6SensorKit
 import G6SensorCore
 
+#if targetEnvironment(simulator)
+/// Simulator stand-in for the camera scanner, which needs hardware the
+/// simulator lacks: the scan buttons stay visible there and deliver a
+/// fixed payload, so the whole scan flow can be exercised without a
+/// device. Compiled out on hardware. Both payloads are real, public
+/// Dexcom packaging data (the same ones the parser tests use).
+enum G6DemoScan {
+    /// The full Data Matrix from a public G6 transmitter box photo.
+    static let transmitterBox = G6PackageScan(payload:
+        "241STT-OM-001\u{1D}1018038762\u{1D}2188H03B\u{1D}17250226")
+    /// A real, public G6 applicator label.
+    static let applicator = G6PackageScan(payload: "10731863521434687D2405937")
+}
+#endif
+
 // MARK: - Shared building blocks
 
 /// A numbered instruction row used by the placement guide.
@@ -74,12 +89,101 @@ struct G6ContinueButton: View {
     }
 }
 
+/// Large per-character boxes over a hidden text field that does the real
+/// input. Shared by the transmitter-ID screen (6 boxes, alphanumeric)
+/// and the sensor-code screen (4 boxes, numeric).
+struct G6CodeBoxField: View {
+    enum AllowedCharacters {
+        case alphanumericUppercased
+        case numeric
+    }
+
+    @Binding var text: String
+    let length: Int
+    let allowedCharacters: AllowedCharacters
+    var focused: FocusState<Bool>.Binding
+
+    /// ASCII only: Dexcom codes are [A-Z0-9], and `isLetter`/`isNumber`
+    /// would also let through accented letters and other scripts' digits.
+    private func isAllowed(_ character: Character) -> Bool {
+        guard character.isASCII else {
+            return false
+        }
+        switch allowedCharacters {
+        case .alphanumericUppercased:
+            return character.isLetter || character.isNumber
+        case .numeric:
+            return character.isNumber
+        }
+    }
+
+    private var filteredText: Binding<String> {
+        Binding(
+            get: { text },
+            set: { newValue in
+                // A paste such as "ID: 88H03B" carries a label. Keep the run
+                // that is exactly one code long rather than gluing the label
+                // onto the front ("ID88H0").
+                let runs = newValue.split(whereSeparator: { !isAllowed($0) })
+                let filtered: String
+                if runs.count > 1, let code = runs.first(where: { $0.count == length }) {
+                    filtered = String(code)
+                } else {
+                    filtered = String(newValue.filter(isAllowed).prefix(length))
+                }
+                text = filtered.uppercased()
+            }
+        )
+    }
+
+    var body: some View {
+        ZStack {
+            // A label closure, not TextField(""): a literal title is extracted
+            // as an empty localization key.
+            TextField(text: filteredText) { EmptyView() }
+                .focused(focused)
+                .keyboardType(allowedCharacters == .alphanumericUppercased ? .asciiCapable : .numberPad)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(allowedCharacters == .alphanumericUppercased ? .characters : .never)
+                .foregroundColor(.clear)
+                .accentColor(.clear)
+                .opacity(0.02)
+
+            HStack(spacing: 10) {
+                ForEach(0 ..< length, id: \.self) { index in
+                    let characters = Array(text)
+                    let character = index < characters.count ? String(characters[index]) : ""
+                    let isActive = index == characters.count
+
+                    Text(character)
+                        .font(.title.weight(.semibold).monospaced())
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 64)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Color(.secondarySystemGroupedBackground))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(isActive ? Color.accentColor : Color(.separator), lineWidth: isActive ? 2 : 1)
+                        )
+                }
+            }
+            .allowsHitTesting(false)
+        }
+        .frame(height: 64)
+        .contentShape(Rectangle())
+        .onTapGesture { focused.wrappedValue = true }
+    }
+}
+
 // MARK: - 1. Introduction
 
 /// Product hero, in the shape G7SensorKit uses: name, device, a short
-/// statement of what this driver does, then Continue. The wording is the
-/// inverse of G7's — that one piggybacks the manufacturer's app, this one
-/// replaces it, and getting that distinction wrong would be dangerous.
+/// statement of what this driver does, then Continue. The mode distinction
+/// (direct vs. listening to the Dexcom app) is introduced here and chosen on
+/// the connection-mode screen — getting that distinction wrong in the copy
+/// would be dangerous.
 struct G6IntroductionView: View {
     let didContinue: () -> Void
 
@@ -97,12 +201,9 @@ struct G6IntroductionView: View {
 
                 VStack(spacing: 14) {
                     Text(String(
-                        format: LocalizedString("%1$@ talks to your G6 or Dexcom ONE transmitter directly. It starts and stops sensor sessions, sends your calibrations, and fills in readings it missed.", comment: "Introduction: what the native driver does (1: app name)"),
+                        format: LocalizedString("%1$@ reads glucose from your G6 or Dexcom ONE transmitter through Bluetooth. It communicates with the transmitter directly, or it listens to the session of the Dexcom app. You select the method on the next screens.", comment: "Introduction: what the driver does (1: app name)"),
                         appName
                     ))
-
-                    Text(LocalizedString("You do not need the Dexcom app — and you must not let it use the same transmitter at the same time.", comment: "Introduction: single-app requirement"))
-                        .foregroundStyle(.secondary)
                 }
                 .font(.body)
                 .multilineTextAlignment(.leading)
@@ -164,6 +265,94 @@ struct G6CalloutBox: View {
     }
 }
 
+// MARK: - 3. Connection mode
+
+/// Lets the user choose between owning the transmitter (direct) and
+/// listening to the Dexcom app's session (passive). Direct is presented as
+/// the recommendation; passive exists for people who want to keep the
+/// manufacturer's app running.
+struct G6ConnectionModeView: View {
+    @State private var usePassive: Bool
+    let didContinue: (Bool) -> Void
+
+    init(initialPassive: Bool, didContinue: @escaping (Bool) -> Void) {
+        _usePassive = State(initialValue: initialPassive)
+        self.didContinue = didContinue
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(LocalizedString("Choose how to connect", comment: "Connection mode screen heading"))
+                        .font(.title2.bold())
+
+                    modeCard(
+                        title: LocalizedString("Direct", comment: "Connection mode option: direct"),
+                        badge: LocalizedString("Recommended", comment: "Badge on the recommended connection mode"),
+                        description: LocalizedString("This app communicates with the transmitter directly. You start and stop sensor sessions and enter sensor codes and calibrations here. The Dexcom app must not be connected to this transmitter.", comment: "Direct mode explanation"),
+                        symbolName: "antenna.radiowaves.left.and.right",
+                        isSelected: !usePassive
+                    ) {
+                        usePassive = false
+                    }
+
+                    modeCard(
+                        title: LocalizedString("Listen to the Dexcom app", comment: "Connection mode option: passive"),
+                        badge: nil,
+                        description: LocalizedString("This app listens to the session that the Dexcom G6 or ONE app runs on this phone. You need the Dexcom app. You manage sessions, sensor codes and calibrations in the Dexcom app.", comment: "Passive mode explanation"),
+                        symbolName: "ear.badge.waveform",
+                        isSelected: usePassive
+                    ) {
+                        usePassive = true
+                    }
+                }
+                .padding()
+            }
+
+            G6ContinueButton(action: { didContinue(usePassive) })
+        }
+    }
+
+    private func modeCard(title: String, badge: String?, description: String, symbolName: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: symbolName)
+                        .foregroundColor(isSelected ? Color.accentColor : .secondary)
+                    Text(title)
+                        .font(.headline)
+                        .foregroundColor(.primary)
+                    if let badge = badge {
+                        Text(badge)
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .background(Color.accentColor)
+                            .cornerRadius(6)
+                    }
+                    Spacer()
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .foregroundColor(isSelected ? Color.accentColor : Color(.separator))
+                }
+                Text(description)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding()
+            .background(Color(.secondarySystemGroupedBackground))
+            .cornerRadius(10)
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 // MARK: - 2. Transmitter ID
 
 struct G6TransmitterIDEntryView: View {
@@ -172,6 +361,10 @@ struct G6TransmitterIDEntryView: View {
 
     @State private var transmitterID: String = ""
     @State private var validationMessage: String?
+    @State private var showScanner = false
+    @State private var showCameraDeniedAlert = false
+    @State private var scanFailedMessage: String?
+    @FocusState private var fieldFocused: Bool
 
     init(initialValue: String, didSubmit: @escaping (String) -> Void) {
         self.initialValue = initialValue
@@ -202,38 +395,174 @@ struct G6TransmitterIDEntryView: View {
                         G6TransmitterBackGlyph(size: 150)
                     }
 
-                    TextField(LocalizedString("6-character ID", comment: "Transmitter ID text field placeholder"), text: $transmitterID)
-                        .textCase(.uppercase)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.characters)
-                        .font(.title3.monospaced())
-                        .padding()
-                        .background(Color(.secondarySystemBackground))
-                        .cornerRadius(10)
-                        .onChange(of: transmitterID) { newValue in
-                            transmitterID = String(newValue.uppercased().prefix(6))
-                            validationMessage = nil
-                        }
-
-                    if let validationMessage = validationMessage {
-                        Text(validationMessage)
-                            .font(.subheadline)
-                            .foregroundColor(.red)
-                            .fixedSize(horizontal: false, vertical: true)
+                    G6CodeBoxField(
+                        text: $transmitterID,
+                        length: 6,
+                        allowedCharacters: .alphanumericUppercased,
+                        focused: $fieldFocused
+                    )
+                    .frame(maxWidth: .infinity)
+                    .onChange(of: transmitterID) {
+                        validationMessage = nil
+                        validateIfComplete()
                     }
 
-                    Text(LocalizedString("This app works with Dexcom G6 and Dexcom ONE transmitters. Older G5 transmitters, whose IDs begin with 4, are not supported.", comment: "Transmitter ID: supported hardware note"))
+                    VStack(spacing: 6) {
+                        if let validationMessage = validationMessage {
+                            Text(validationMessage)
+                                .foregroundColor(.red)
+                        }
+                        if let scanFailedMessage = scanFailedMessage {
+                            Text(verbatim: scanFailedMessage)
+                                .foregroundColor(.red)
+                        }
+                    }
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+
+                    if isScanAvailable {
+                        Button(action: scanTapped) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "barcode.viewfinder")
+                                Text(LocalizedString("Scan package code", comment: "Scan package barcode button"))
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(Capsule().fill(Color.accentColor))
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+
+                    Text(LocalizedString("This app works with Dexcom G6 and Dexcom ONE transmitters. This app does not support older G5 transmitters. Their IDs start with 4.", comment: "Transmitter ID: supported hardware note"))
                         .font(.footnote)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding()
             }
+            .onTapGesture { fieldFocused = false }
 
             G6ContinueButton(isEnabled: transmitterID.count == 6) {
                 submit()
             }
         }
+        .sheet(isPresented: $showScanner) { scannerSheet }
+        .alert(
+            Text(LocalizedString("Camera access is off", comment: "Camera denied alert title")),
+            isPresented: $showCameraDeniedAlert
+        ) {
+            Button(action: {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }) { Text(LocalizedString("Open Settings", comment: "Open Settings button")) }
+            Button(role: .cancel, action: {}) { Text(LocalizedString("Cancel", comment: "Cancel button")) }
+        } message: {
+            Text(LocalizedString("Allow camera access in Settings to scan the Data Matrix code on your Dexcom transmitter packaging.", comment: "Camera denied alert message"))
+        }
+    }
+
+    /// A complete ID is checked but never submitted on its own: in replace
+    /// mode submitting ends the running session, so the user confirms with
+    /// Continue.
+    private func validateIfComplete() {
+        guard transmitterID.count == 6 else {
+            return
+        }
+        fieldFocused = false
+        if isG5 {
+            validationMessage = Self.g5Message
+        }
+    }
+
+    // MARK: - Package scanning
+
+    /// The camera scanner needs hardware support and a camera usage
+    /// description; the simulator gets the demo-payload stand-in instead
+    /// (see `G6DemoScan`).
+    private var isScanAvailable: Bool {
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        return G6PackageScannerView.isSupported
+        #endif
+    }
+
+    private func scanTapped() {
+        #if targetEnvironment(simulator)
+        handleScan(G6DemoScan.transmitterBox)
+        #else
+        switch G6PackageScannerView.cameraAuthorization {
+        case .authorized:
+            showScanner = true
+        case .notDetermined:
+            G6PackageScannerView.requestCameraAccess { granted in
+                if granted {
+                    showScanner = true
+                } else {
+                    showCameraDeniedAlert = true
+                }
+            }
+        default:
+            showCameraDeniedAlert = true
+        }
+        #endif
+    }
+
+    /// Shown over the camera for a code without a transmitter ID. The
+    /// transmitter box has two codes and either carries the ID; its own
+    /// codes have no GTIN, so the Dexcom check only picks the wording.
+    private func scanProblem(_ scan: G6PackageScan) -> String? {
+        guard scan.transmitterIDCandidate == nil else {
+            return nil
+        }
+        return scan.isDexcomPackage
+            ? LocalizedString("This code has no transmitter ID. Try the other code on the transmitter box.", comment: "Scanner hint: Dexcom barcode without a transmitter ID")
+            : LocalizedString("This code has no transmitter ID. Scan a code on the transmitter box.", comment: "Scanner hint: barcode without a transmitter ID")
+    }
+
+    private func handleScan(_ scan: G6PackageScan) {
+        showScanner = false
+        scanFailedMessage = nil
+
+        // The scanner only delivers scans that passed scanProblem.
+        guard let candidate = scan.transmitterIDCandidate else {
+            return
+        }
+
+        // Fills the boxes for the user to check, same as typing.
+        transmitterID = candidate
+    }
+
+    private func handleScanStartFailure(_: Error) {
+        showScanner = false
+        scanFailedMessage = LocalizedString("The camera couldn't start. Try again or type the ID manually.", comment: "Scanner failed to start")
+    }
+
+    private var scannerSheet: some View {
+        NavigationView {
+            G6PackageScannerView(problem: scanProblem, onScan: handleScan, onStartFailure: handleScanStartFailure)
+                .edgesIgnoringSafeArea(.all)
+                .navigationTitle(Text(LocalizedString("Scan package code", comment: "Scanner screen title")))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button(action: { showScanner = false }) {
+                            Text(LocalizedString("Cancel", comment: "Cancel button"))
+                        }
+                    }
+                }
+        }
+    }
+
+    // MARK: - Submit
+
+    private var isG5: Bool {
+        return transmitterID.hasPrefix("4")
     }
 
     private func submit() {
@@ -241,16 +570,20 @@ struct G6TransmitterIDEntryView: View {
             return
         }
 
-        if transmitterID.hasPrefix("4") {
-            validationMessage = LocalizedString("IDs that begin with 4 belong to Dexcom G5 transmitters, which this app does not support.", comment: "Validation message for G5 transmitter ID")
+        if isG5 {
+            validationMessage = Self.g5Message
             return
         }
 
         didSubmit(transmitterID)
     }
+
+    private static var g5Message: String {
+        LocalizedString("IDs that start with 4 are Dexcom G5 transmitters. This app does not support them.", comment: "Validation message for G5 transmitter ID")
+    }
 }
 
-// MARK: - 3. Sensor code
+// MARK: - 4. Sensor code
 
 struct G6SensorCodeEntryView: View {
     /// Passes nil when the user chooses to start without a code.
@@ -259,6 +592,9 @@ struct G6SensorCodeEntryView: View {
     @State private var sensorCode: String = ""
     @State private var validationMessage: String?
     @State private var confirmingNoCode = false
+    @State private var showScanner = false
+    @State private var showCameraDeniedAlert = false
+    @State private var scanFailedMessage: String?
     @FocusState private var codeFieldFocused: Bool
 
     var body: some View {
@@ -270,41 +606,66 @@ struct G6SensorCodeEntryView: View {
 
                     G6FindCodeCard(
                         assetName: "G6SensorCodeLocation",
-                        caption: LocalizedString("The 4-digit code is on the applicator’s adhesive label, and is unique to that sensor. Use the code from the applicator you are about to insert — a code from a different one will make readings inaccurate.", comment: "Sensor code: where to find it")
+                        caption: LocalizedString("The 4-digit code is on the adhesive label of the applicator. Each sensor has its own code. Use the code from the applicator that you will insert. A code from a different applicator makes readings inaccurate.", comment: "Sensor code: where to find it"),
+                        imageHeight: 110
                     ) {
-                        G6SensorCodeLabelGlyph(size: 150)
+                        G6SensorCodeLabelGlyph(size: 110)
                     }
 
-                    TextField(LocalizedString("4-digit code", comment: "Sensor code text field placeholder"), text: $sensorCode)
-                        .keyboardType(.numberPad)
-                        .focused($codeFieldFocused)
-                        .font(.title3.monospaced())
-                        .padding()
-                        .background(Color(.secondarySystemBackground))
-                        .cornerRadius(10)
-                        .onChange(of: sensorCode) { newValue in
-                            sensorCode = String(newValue.filter(\.isNumber).prefix(4))
-                            validationMessage = nil
-                        }
+                    G6CodeBoxField(
+                        text: $sensorCode,
+                        length: 4,
+                        allowedCharacters: .numeric,
+                        focused: $codeFieldFocused
+                    )
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 32)
+                    .onChange(of: sensorCode) {
+                        validationMessage = nil
+                        validateIfComplete()
+                    }
 
-                    if let validationMessage = validationMessage {
-                        Text(validationMessage)
-                            .font(.subheadline)
-                            .foregroundColor(.red)
-                            .fixedSize(horizontal: false, vertical: true)
+                    VStack(spacing: 6) {
+                        if let validationMessage = validationMessage {
+                            Text(validationMessage)
+                                .foregroundColor(.red)
+                        }
+                        if let scanFailedMessage = scanFailedMessage {
+                            Text(verbatim: scanFailedMessage)
+                                .foregroundColor(.red)
+                        }
+                    }
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+
+                    if isScanAvailable {
+                        Button(action: scanTapped) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "barcode.viewfinder")
+                                Text(LocalizedString("Scan applicator code", comment: "Scan applicator barcode button"))
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(Capsule().fill(Color.accentColor))
+                        }
+                        .frame(maxWidth: .infinity)
                     }
 
                     G6CalloutBox(
                         symbolName: "drop.fill",
                         tint: .blue,
                         title: LocalizedString("No code on your sensor?", comment: "Sensor code callout title"),
-                        body: LocalizedString("You can start without one. The transmitter will then ask you for two fingerstick glucose values after warm-up, and for one more each day. \"Calibration\" means telling the sensor what your meter reads, so it can correct itself.", comment: "Sensor code callout body explaining calibration")
+                        body: LocalizedString("You can start without one. The transmitter then asks for two fingerstick glucose values after warmup, and for one more value each day.", comment: "Sensor code callout body explaining calibration")
                     )
 
                 }
                 .padding()
             }
-            .onAppear { codeFieldFocused = true }
+            .onTapGesture { codeFieldFocused = false }
 
             VStack(spacing: 10) {
                 G6ContinueButton(
@@ -330,15 +691,120 @@ struct G6SensorCodeEntryView: View {
                         codeFieldFocused = true
                     }
                 } message: {
-                    Text(LocalizedString("Without the code the sensor cannot use its factory calibration, and the transmitter will ask you for two fingerstick values after warm-up and one every day after that. The code is on the applicator label.", comment: "Confirmation message explaining a code-less session"))
+                    Text(LocalizedString("Without the code, the sensor cannot use its factory calibration. The transmitter then asks for two fingerstick values after warmup, and for one value each day after that. The code is on the applicator label.", comment: "Confirmation message explaining a code-less session"))
                 }
             }
         }
+        .sheet(isPresented: $showScanner) { scannerSheet }
+        .alert(
+            Text(LocalizedString("Camera access is off", comment: "Camera denied alert title")),
+            isPresented: $showCameraDeniedAlert
+        ) {
+            Button(action: {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }) { Text(LocalizedString("Open Settings", comment: "Open Settings button")) }
+            Button(role: .cancel, action: {}) { Text(LocalizedString("Cancel", comment: "Cancel button")) }
+        } message: {
+            Text(LocalizedString("Allow camera access in Settings to scan the Data Matrix code on your sensor applicator.", comment: "Camera denied alert message (sensor code)"))
+        }
     }
+
+    /// A complete code is checked but never submitted on its own: valid codes
+    /// can be one digit apart, so the user confirms with Use This Code.
+    private func validateIfComplete() {
+        guard sensorCode.count == 4 else {
+            return
+        }
+        guard SensorCode(sensorCode) != nil else {
+            validationMessage = LocalizedString("This app does not know that code. Check the digits on the applicator label, or start without a code.", comment: "Validation message for unrecognized sensor code")
+            return
+        }
+        codeFieldFocused = false
+    }
+
+    // MARK: - Package scanning
+
+    /// The camera scanner needs hardware support and a camera usage
+    /// description; the simulator gets the demo-payload stand-in instead
+    /// (see `G6DemoScan`).
+    private var isScanAvailable: Bool {
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        return G6PackageScannerView.isSupported
+        #endif
+    }
+
+    private func scanTapped() {
+        #if targetEnvironment(simulator)
+        handleScan(G6DemoScan.applicator)
+        #else
+        switch G6PackageScannerView.cameraAuthorization {
+        case .authorized:
+            showScanner = true
+        case .notDetermined:
+            G6PackageScannerView.requestCameraAccess { granted in
+                if granted {
+                    showScanner = true
+                } else {
+                    showCameraDeniedAlert = true
+                }
+            }
+        default:
+            showCameraDeniedAlert = true
+        }
+        #endif
+    }
+
+    /// Shown over the camera for a code without a sensor code.
+    private func scanProblem(_ scan: G6PackageScan) -> String? {
+        guard scan.sensorCodeCandidate == nil else {
+            return nil
+        }
+        return LocalizedString("This code has no sensor code. Scan the code on the applicator label, not the code on the sensor box.", comment: "Scanner hint: barcode without a sensor code")
+    }
+
+    private func handleScan(_ scan: G6PackageScan) {
+        showScanner = false
+        scanFailedMessage = nil
+
+        // The scanner only delivers scans that passed scanProblem.
+        guard let candidate = scan.sensorCodeCandidate else {
+            return
+        }
+
+        // Fills the boxes for the user to check, same as typing.
+        sensorCode = candidate
+    }
+
+    private func handleScanStartFailure(_: Error) {
+        showScanner = false
+        scanFailedMessage = LocalizedString("The camera couldn't start. Try again or type the code manually.", comment: "Scanner failed to start")
+    }
+
+    private var scannerSheet: some View {
+        NavigationView {
+            G6PackageScannerView(problem: scanProblem, onScan: handleScan, onStartFailure: handleScanStartFailure)
+                .edgesIgnoringSafeArea(.all)
+                .navigationTitle(Text(LocalizedString("Scan applicator code", comment: "Scanner screen title (sensor code)")))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button(action: { showScanner = false }) {
+                            Text(LocalizedString("Cancel", comment: "Cancel button"))
+                        }
+                    }
+                }
+        }
+    }
+
+    // MARK: - Submit
 
     private func submit() {
         guard SensorCode(sensorCode) != nil else {
-            validationMessage = LocalizedString("That code isn't one this app recognizes. Check the digits on the applicator label, or start without a code.", comment: "Validation message for unrecognized sensor code")
+            validationMessage = LocalizedString("This app does not know that code. Check the digits on the applicator label, or start without a code.", comment: "Validation message for unrecognized sensor code")
             return
         }
 
@@ -346,7 +812,7 @@ struct G6SensorCodeEntryView: View {
     }
 }
 
-// MARK: - 5. Pairing
+// MARK: - 6. Pairing
 
 /// Observes the manager so the screen reflects the radio live. Without this
 /// the view read `manager.state` once and never updated, so a successful
@@ -357,6 +823,7 @@ final class G6PairingViewModel: ObservableObject, G6CGMManagerObserver {
     @Published private(set) var phase: G6ConnectionPhase = .searching
     @Published private(set) var isPaired = false
     @Published private(set) var hasSession = false
+    @Published private(set) var isPassive = false
     @Published private(set) var searchingLongerThanExpected = false
 
     private let startedAt = Date()
@@ -394,11 +861,12 @@ final class G6PairingViewModel: ObservableObject, G6CGMManagerObserver {
         let phase = cgmManager.connectionPhase
         let paired = cgmManager.isPaired
         let session = cgmManager.state.sensorStartDate != nil
+        let passive = cgmManager.state.passiveModeEnabled
         if Thread.isMainThread {
-            self.phase = phase; isPaired = paired; hasSession = session
+            self.phase = phase; isPaired = paired; hasSession = session; isPassive = passive
         } else {
             DispatchQueue.main.async {
-                self.phase = phase; self.isPaired = paired; self.hasSession = session
+                self.phase = phase; self.isPaired = paired; self.hasSession = session; self.isPassive = passive
             }
         }
     }
@@ -436,7 +904,6 @@ struct G6PairingView: View {
     @StateObject private var viewModel: G6PairingViewModel
     let didContinue: () -> Void
 
-    @State private var showingLogShare = false
 
     init(manager: G6CGMManager?, didContinue: @escaping () -> Void) {
         _viewModel = StateObject(wrappedValue: G6PairingViewModel(cgmManager: manager))
@@ -453,10 +920,17 @@ struct G6PairingView: View {
                     statusRow
 
                     if !viewModel.isPaired {
-                        Text(LocalizedString("Your transmitter only talks to your phone about once every 5 minutes, so this can take a few minutes. Keep your phone nearby.", comment: "Pairing: explanation of the 5-minute cycle"))
+                        Text(LocalizedString("Your transmitter communicates with your phone about once every 5 minutes, so this can take a few minutes. Keep your phone near the transmitter.", comment: "Pairing: explanation of the 5-minute cycle"))
                     }
 
-                    if viewModel.phase == .awaitingPairing {
+                    if viewModel.isPassive, !viewModel.isPaired {
+                        G6CalloutBox(
+                            symbolName: "ear.badge.waveform",
+                            tint: .blue,
+                            title: LocalizedString("Listening to the Dexcom app", comment: "Pairing callout title in passive mode"),
+                            body: LocalizedString("Passive mode never pairs with the transmitter. The Dexcom G6 or ONE app must be installed and connected to this transmitter. This app listens to the session of the Dexcom app.", comment: "Pairing callout body in passive mode")
+                        )
+                    } else if viewModel.phase == .awaitingPairing {
                         G6CalloutBox(
                             symbolName: "lock.shield.fill",
                             tint: .orange,
@@ -468,7 +942,7 @@ struct G6PairingView: View {
                             symbolName: "lock.shield.fill",
                             tint: .blue,
                             title: LocalizedString("A pairing request will appear", comment: "Pairing callout title"),
-                            body: LocalizedString("The first time they connect, iOS shows a Bluetooth pairing request. Tap Pair within about a minute — if it disappears, the app will try again on the next connection.", comment: "Pairing callout body about the iOS prompt")
+                            body: LocalizedString("When they connect for the first time, iOS shows a Bluetooth pairing request. Tap Pair within about a minute. If the request disappears, the app tries again at the next connection.", comment: "Pairing callout body about the iOS prompt")
                         )
                     }
 
@@ -485,18 +959,10 @@ struct G6PairingView: View {
                             symbolName: "exclamationmark.triangle.fill",
                             tint: .orange,
                             title: LocalizedString("Still looking", comment: "Pairing troubleshooting title"),
-                            body: LocalizedString("Check that the Dexcom app is not connected to this transmitter, that the transmitter ID is exactly right, and that your phone is next to it. Bluetooth must be on.", comment: "Pairing troubleshooting body")
+                            body: viewModel.isPassive
+                                ? LocalizedString("Check that the Dexcom app is installed and connected to this transmitter. Check that the transmitter ID is correct. Keep your phone next to the transmitter. Bluetooth must be on.", comment: "Pairing troubleshooting body in passive mode")
+                                : LocalizedString("Check that the Dexcom app is not connected to this transmitter. Check that the transmitter ID is correct. Keep your phone next to the transmitter. Bluetooth must be on.", comment: "Pairing troubleshooting body")
                         )
-
-                        Button {
-                            showingLogShare = true
-                        } label: {
-                            Label(LocalizedString("Share Logs", comment: "Row to export the log files"), systemImage: "square.and.arrow.up")
-                                .font(.subheadline)
-                        }
-                        .sheet(isPresented: $showingLogShare) {
-                            G6ActivityViewController(activityItems: G6Logger.shared.debugLogURLs())
-                        }
                     }
                 }
                 .padding()
@@ -534,7 +1000,7 @@ struct G6PairingView: View {
     }
 }
 
-// MARK: - 6. Warm-up
+// MARK: - 7. Warm-up
 
 struct G6WarmupView: View {
     let manager: G6CGMManager?
@@ -577,15 +1043,15 @@ struct G6WarmupView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Text(isFinished
-                         ? LocalizedString("Warm-up is finished", comment: "Warm-up screen heading once warm-up has completed")
+                         ? LocalizedString("Warmup is complete", comment: "Warm-up screen heading once warm-up has completed")
                          : LocalizedString("Your sensor is warming up", comment: "Warm-up screen heading"))
                         .font(.title2.bold())
 
                     if isFinished {
-                        Text(LocalizedString("Readings will appear as they arrive from the transmitter, about every 5 minutes.", comment: "Explanation shown once warm-up has completed"))
+                        Text(LocalizedString("Readings appear when they arrive from the transmitter, about every 5 minutes.", comment: "Explanation shown once warm-up has completed"))
                     } else {
                         Text(String(
-                            format: LocalizedString("Warm-up takes about %d minutes. You will not get any glucose readings until it finishes.", comment: "Warm-up duration explanation (1: minutes)"),
+                            format: LocalizedString("Warmup takes about %d minutes. You get no glucose readings until it ends.", comment: "Warm-up duration explanation (1: minutes)"),
                             warmupMinutes
                         ))
                     }
@@ -593,14 +1059,14 @@ struct G6WarmupView: View {
                     G6CalloutBox(
                         symbolName: "exclamationmark.triangle.fill",
                         tint: .orange,
-                        title: LocalizedString("Do not dose on early readings", comment: "Warm-up callout title"),
-                        body: LocalizedString("Do not make insulin decisions from the first readings after warm-up, or from readings that look wrong for how you feel. Use a fingerstick meter instead, and follow your care team's guidance.", comment: "Warm-up callout body about dosing safety")
+                        title: LocalizedString("Do not dose from early readings", comment: "Warm-up callout title"),
+                        body: LocalizedString("Do not make insulin decisions from the first readings after warmup, or from readings that do not match how you feel. Use a fingerstick meter instead, and follow the instructions of your care team.", comment: "Warm-up callout body about dosing safety")
                     )
 
                     if let endDate = endDate, let minutesRemaining = minutesRemaining {
                         Label(
                             String(
-                                format: LocalizedString("Expected to finish at %1$@, about %2$d minutes from now", comment: "Warm-up completion time (1: time, 2: minutes remaining)"),
+                                format: LocalizedString("Should end at %1$@, in about %2$d minutes", comment: "Warm-up completion time (1: time, 2: minutes remaining)"),
                                 endDate.formatted(date: .omitted, time: .shortened),
                                 minutesRemaining
                             ),

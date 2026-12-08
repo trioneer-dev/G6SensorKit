@@ -34,6 +34,17 @@ extension G6CGMManager {
     /// Re-evaluates every lifecycle alert and raises or retracts as needed.
     /// Safe to call often — an alert already raised is not raised again.
     func evaluateAlerts() {
+        // A stale calibration is reported as not applied now, not when a
+        // connection finally dequeues it, which on a dead transmitter is
+        // never.
+        expireStaleCommands()
+
+        // Passive mode: the Dexcom app alerts the user, so raise nothing here.
+        guard !state.passiveModeEnabled else {
+            reconcileAlerts(due: [], delayed: nil, undelivered: [])
+            return
+        }
+
         var due: Set<G6Alert> = []
         let now = Date()
 
@@ -95,17 +106,39 @@ extension G6CGMManager {
             }
         }
 
-        reconcileAlerts(due: due)
+        // A flagged command still queued well past the usual connection gap.
+        // Retracted once it goes out or is withdrawn.
+        let delayed = CommandQueue(rawValues: state.pendingCommands).firstDelayed(now: now)
+        if delayed != nil {
+            due.insert(.commandDelayed)
+        }
+
+        // A flagged command that failed or expired, until the user has seen
+        // the alert or the situation has resolved itself.
+        let undelivered = state.outstandingUndeliveredCommands.filter { !$0.acknowledged }
+        if !undelivered.isEmpty {
+            due.insert(.commandFailed)
+        }
+
+        reconcileAlerts(due: due, delayed: delayed?.command, undelivered: undelivered)
     }
 
-    private func reconcileAlerts(due: Set<G6Alert>) {
-        let previously = raisedAlerts
+    private func reconcileAlerts(due: Set<G6Alert>, delayed: Command?, undelivered: [UndeliveredCommand]) {
+        // Read and replace in one step, so two evaluations running at once
+        // cannot both issue the same alert.
+        var previously: Set<G6Alert> = []
+        lockedRaisedAlerts.mutate { raised in
+            previously = raised
+            raised = due
+        }
 
         for alert in due.subtracting(previously) {
             log.default("Issuing alert: %{public}@", alert.rawValue)
-            let issued = alert.alert(managerIdentifier: Self.pluginIdentifier)
+            let issued = alert.alert(managerIdentifier: Self.pluginIdentifier, delayed: delayed, undelivered: undelivered)
             delegateForAlerts.notify { delegate in
-                delegate?.issueAlert(issued)
+                Task {
+                    await delegate?.issueAlert(issued)
+                }
             }
         }
 
@@ -116,10 +149,10 @@ extension G6CGMManager {
                 alertIdentifier: alert.identifier
             )
             delegateForAlerts.notify { delegate in
-                delegate?.retractAlert(identifier: identifier)
+                Task {
+                    await delegate?.retractAlert(identifier: identifier)
+                }
             }
         }
-
-        raisedAlerts = due
     }
 }

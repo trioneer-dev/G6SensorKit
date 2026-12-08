@@ -12,7 +12,8 @@ import PackageDescription
 let package = Package(
     name: "G6SensorCore",
     platforms: [
-        .iOS(.v15),
+        .iOS("17.6"),
+        .watchOS("10.6"),
         .macOS(.v13),
     ],
     products: [

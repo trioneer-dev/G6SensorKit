@@ -10,7 +10,25 @@
 //  screenshots, or copy are taken from the manufacturer.
 //
 
+import G6SensorCore
 import SwiftUI
+
+// MARK: - Trend arrow
+
+extension G6TrendArrow {
+    /// One SF Symbol per arrow, shared by every screen so the same rate
+    /// never looks different in two places. Double and triple arrows share
+    /// the straight symbol, as LoopKit draws ↑ for `.upUp`.
+    var symbolName: String {
+        switch self {
+        case .downDownDown, .downDown: return "arrow.down"
+        case .down: return "arrow.down.right"
+        case .flat: return "arrow.right"
+        case .up: return "arrow.up.right"
+        case .upUp, .upUpUp: return "arrow.up"
+        }
+    }
+}
 
 // MARK: - Palette
 
@@ -204,97 +222,6 @@ enum G6SessionPhase {
     case failed
     case signalLoss
     case transmitterExpired
-
-    var title: String {
-        switch self {
-        case .noSession: return LocalizedString("No Sensor", comment: "Session phase: no sensor running")
-        case .warmup: return LocalizedString("Warming Up", comment: "Session phase: warm-up")
-        case .active: return LocalizedString("Active", comment: "Session phase: active")
-        case .expiringSoon: return LocalizedString("Ending Soon", comment: "Session phase: expiring soon")
-        case .expired: return LocalizedString("Session Ended", comment: "Session phase: expired")
-        case .failed: return LocalizedString("Sensor Failed", comment: "Session phase: failed")
-        case .signalLoss: return LocalizedString("No Signal", comment: "Session phase: signal loss")
-        case .transmitterExpired: return LocalizedString("Transmitter Expired", comment: "Session phase: transmitter past end of life")
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .noSession: return "sensor.tag.radiowaves.forward"
-        case .warmup: return "clock.fill"
-        case .active: return "checkmark.circle.fill"
-        case .expiringSoon: return "exclamationmark.circle.fill"
-        case .expired: return "clock.badge.exclamationmark.fill"
-        case .failed: return "xmark.octagon.fill"
-        case .signalLoss: return "antenna.radiowaves.left.and.right.slash"
-        case .transmitterExpired: return "hourglass.bottomhalf.filled"
-        }
-    }
-
-    var tint: Color {
-        switch self {
-        case .active: return .green
-        case .warmup: return .blue
-        case .expiringSoon: return .orange
-        case .expired, .failed, .signalLoss, .transmitterExpired: return .red
-        case .noSession: return .secondary
-        }
-    }
-}
-
-/// Compact status pill used in the settings header.
-struct G6StatusPill: View {
-    let phase: G6SessionPhase
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: phase.symbol)
-                .font(.caption2.weight(.semibold))
-            Text(phase.title)
-                .font(.caption.weight(.semibold))
-        }
-        .foregroundStyle(phase.tint)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(Capsule().fill(phase.tint.opacity(0.14)))
-    }
-}
-
-/// Session progress, laid out the way LibreLoop does it: the phase name in
-/// its state colour on the left, the remaining time on the right, and the
-/// track beneath — rather than a bare bar with a caption under it.
-struct G6LifecycleBar: View {
-    let phase: G6SessionPhase
-    let fraction: Double
-    let detail: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(phase.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(phase.tint)
-                Spacer()
-                Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(.quaternary)
-                    Capsule()
-                        .fill(phase.tint)
-                        .frame(width: proxy.size.width * max(0, min(1, fraction)))
-                }
-            }
-            .frame(height: 8)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(phase.title). \(detail)")
-    }
 }
 
 // MARK: - Asset slots
@@ -328,11 +255,12 @@ struct G6AssetImage<Fallback: View>: View {
 struct G6FindCodeCard<Fallback: View>: View {
     let assetName: String
     let caption: String
+    var imageHeight: CGFloat = 170
     @ViewBuilder var fallback: () -> Fallback
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            G6AssetImage(name: assetName, height: 170, fallback: fallback)
+            G6AssetImage(name: assetName, height: imageHeight, fallback: fallback)
                 .frame(maxWidth: .infinity)
                 .padding(10)
                 .background(
@@ -411,9 +339,10 @@ struct G6SensorCodeLabelGlyph: View {
 struct G6TransmitterImage: View {
     var size: CGFloat = 88
     var isActive: Bool = true
+    var assetName: String = "G6Transmitter"
 
     var body: some View {
-        if let image = UIImage(named: "G6Transmitter", in: Bundle(for: G6UICoordinator.self), compatibleWith: nil) {
+        if let image = UIImage(named: assetName, in: Bundle(for: G6UICoordinator.self), compatibleWith: nil) {
             Image(uiImage: image)
                 .resizable()
                 .scaledToFit()

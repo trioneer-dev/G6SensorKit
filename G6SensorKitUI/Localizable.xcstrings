@@ -1,850 +1,1098 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "Readings may be missing or arrive late, and the transmitter may respond slowly or not at all — including to stopping a session or calibrating. Replace the transmitter as soon as you can, and check your glucose with a fingerstick meter if readings stop.": {
+    "%1$@ reads glucose from your G6 or Dexcom ONE transmitter through Bluetooth. It communicates with the transmitter directly, or it listens to the session of the Dexcom app. You select the method on the next screens.": {
+      "comment": "Introduction: what the driver does (1: app name)",
+      "extractionState": "manual"
+    },
+    "%d days": {
+      "comment": "Number of days (1: day count)",
+      "extractionState": "manual"
+    },
+    "%d mV": {
+      "comment": "Voltage in millivolts (1: millivolts)",
+      "extractionState": "manual"
+    },
+    "%d °C": {
+      "comment": "Temperature in Celsius (1: degrees)",
+      "extractionState": "manual"
+    },
+    "%d-hour": {
+      "comment": "Warmup duration in hours, adjectival (1: hours)",
+      "extractionState": "manual"
+    },
+    "%d-minute": {
+      "comment": "Warmup duration in minutes, adjectival (1: minutes)",
+      "extractionState": "manual"
+    },
+    "A Dexcom receiver, or a pump that gets glucose from this transmitter, uses this channel. If you have such a device, it loses its connection and gets no readings. Select this only if no receiver or pump uses this transmitter. The change applies at the next connection of this app.": {
+      "comment": "Warning before switching to the receiver or pump Bluetooth slot",
+      "extractionState": "manual"
+    },
+    "A large difference is usually temporary. One possible cause is pressure on the sensor while you sleep. Other possible causes are a new sensor that is still settling, or a fast glucose change that the sensor did not follow yet. A calibration to that value makes a large correction. When the cause goes away, the readings move just as far in the other direction. Wait and measure again. If the difference stays large, replace the sensor.": {
+      "comment": "Calibration advice: large differences",
+      "extractionState": "manual"
+    },
+    "A large difference needs caution, not a calibration": {
+      "comment": "Calibration advice heading: large differences",
+      "extractionState": "manual"
+    },
+    "A pairing request will appear": {
+      "comment": "Pairing callout title",
+      "extractionState": "manual"
+    },
+    "Accept the Bluetooth pairing request within about a minute. If it disappears, the app tries again on the next connection.": {
+      "comment": "Pairing callout body while awaiting the prompt",
+      "extractionState": "manual"
+    },
+    "Adults wear the sensor on the belly. Children aged 2 to 17 can use the belly or upper buttocks.": {
+      "comment": "Apply-sensor site instruction",
+      "extractionState": "manual"
+    },
+    "After warmup": {
+      "comment": "Why calibration is unavailable during warm-up",
+      "extractionState": "manual"
+    },
+    "After You Calibrate": {
+      "comment": "Calibration after-page: navigation title and header text",
+      "extractionState": "manual"
+    },
+    "Allow camera access in Settings to scan the Data Matrix code on your Dexcom transmitter packaging.": {
+      "comment": "Camera denied alert message",
+      "extractionState": "manual"
+    },
+    "Allow camera access in Settings to scan the Data Matrix code on your sensor applicator.": {
+      "comment": "Camera denied alert message (sensor code)",
+      "extractionState": "manual"
+    },
+    "Anubis Extra": {
+      "comment": "Bluetooth slot option: the third slot only Anubis transmitters have",
+      "extractionState": "manual"
+    },
+    "Apple Watch": {
+      "comment": "Section title for the watch reading the G6 transmitter directly",
+      "extractionState": "manual"
+    },
+    "Apply a new sensor": {
+      "comment": "Apply-sensor screen title",
+      "extractionState": "manual"
+    },
+    "Applying Your Sensor": {
+      "comment": "Navigation title for placement guide",
+      "extractionState": "manual"
+    },
+    "ATTACH TRANSMITTER": {
+      "comment": "Section label for the attach-transmitter steps",
+      "extractionState": "manual"
+    },
+    "Battery": {
+      "comment": "Navigation title for battery details",
+      "extractionState": "manual"
+    },
+    "Battery B discharges first. It controls whether the transmitter can complete a session.": {
+      "comment": "Footer explaining what battery B means",
+      "extractionState": "manual"
+    },
+    "Before You Calibrate": {
+      "comment": "Calibration why-page: navigation title and header text",
+      "extractionState": "manual"
+    },
+    "Before you switch, close the Dexcom app and turn off its Bluetooth access, or delete the app. Only one app on this phone can communicate with the transmitter. If the Dexcom app is still connected, the two apps interfere and you can lose readings.": {
+      "comment": "Warning shown before turning passive mode off",
+      "extractionState": "manual"
+    },
+    "Bluetooth Channel": {
+      "comment": "Picker label for the transmitter Bluetooth slot",
+      "extractionState": "manual"
+    },
+    "Calibrate": {
+      "comment": "Button title to send the calibration",
+      "extractionState": "manual"
+    },
+    "Calibrate Anyway": {
+      "comment": "Button title to send a calibration despite the large difference",
+      "extractionState": "manual"
+    },
+    "Calibrate only with a value from a blood glucose meter. Use a fingertip sample. Enter the exact value within 5 minutes of the test, and do not round it. Never calibrate with a reading from another CGM.": {
+      "comment": "Calibration advice: fingersticks only",
+      "extractionState": "manual"
+    },
+    "Calibration": {
+      "comment": "Settings section: calibration",
+      "extractionState": "manual"
+    },
+    "Calibration is available after warmup. Do not make insulin decisions from early readings. Use a fingerstick meter and follow the instructions of your care team.": {
+      "comment": "Footer explaining warm-up restrictions",
+      "extractionState": "manual"
+    },
+    "Calibration Needed": {
+      "comment": "Status highlight when a calibration is requested",
+      "extractionState": "manual"
+    },
+    "Calibration Not Sent": {
+      "comment": "Title shown when a calibration failed to send",
+      "extractionState": "manual"
+    },
+    "Calibrations must be between %1$@ and %2$@. If your meter reads outside that range, do not calibrate. Treat the value and follow the instructions of your care team.": {
+      "comment": "Validation message for out-of-range calibration (1: minimum with unit, 2: maximum with unit)",
+      "extractionState": "manual"
+    },
+    "Camera access is off": {
+      "comment": "Camera denied alert title",
+      "extractionState": "manual"
+    },
+    "Cancel": {
+      "comment": "Cancel button",
+      "extractionState": "manual"
+    },
+    "Check that the Dexcom app is installed and connected to this transmitter. Check that the transmitter ID is correct. Keep your phone next to the transmitter. Bluetooth must be on.": {
+      "comment": "Pairing troubleshooting body in passive mode",
+      "extractionState": "manual"
+    },
+    "Check that the Dexcom app is not connected to this transmitter. Check that the transmitter ID is correct. Keep your phone next to the transmitter. Bluetooth must be on.": {
+      "comment": "Pairing troubleshooting body",
+      "extractionState": "manual"
+    },
+    "Choose how to connect": {
+      "comment": "Connection mode screen heading",
+      "extractionState": "manual"
+    },
+    "Clean the insertion site with alcohol. Let it dry.": {
+      "comment": "Insert step 2 body",
+      "extractionState": "manual"
+    },
+    "Connected to your transmitter": {
+      "comment": "Pairing status: connected",
+      "extractionState": "manual"
+    },
+    "Connecting to your transmitter": {
+      "comment": "Pairing screen heading",
+      "extractionState": "manual"
+    },
+    "Connection": {
+      "comment": "Transmitter details section header for connection mode",
+      "extractionState": "manual"
+    },
+    "Connection Mode": {
+      "comment": "Navigation title for connection mode screen",
+      "extractionState": "manual"
+    },
+    "Continue": {
+      "comment": "Button title to continue",
+      "extractionState": "manual"
+    },
+    "Copied": {
+      "comment": "Confirmation shown briefly after copying a settings value",
+      "extractionState": "manual"
+    },
+    "Copy": {
+      "comment": "Context menu action to copy a settings value",
+      "extractionState": "manual"
+    },
+    "Current length": {
+      "comment": "Label for the saved session length",
+      "extractionState": "manual"
+    },
+    "days": {
+      "comment": "Days unit after a remaining-time number",
+      "extractionState": "manual"
+    },
+    "Delete CGM": {
+      "comment": "Button to delete the CGM manager",
+      "extractionState": "manual"
+    },
+    "Delete this CGM?": {
+      "comment": "Confirmation title for deleting the CGM",
+      "extractionState": "manual"
+    },
+    "Dexcom G6": {
+      "comment": "Introduction screen product title",
+      "extractionState": "manual"
+    },
+    "Dexcom G6 / ONE": {
+      "comment": "Navigation title for settings",
+      "extractionState": "manual"
+    },
+    "Difference": {
+      "comment": "Calibration entry row: meter value minus sensor reading",
+      "extractionState": "manual"
+    },
+    "Direct": {
+      "comment": "Connection mode option: direct",
+      "extractionState": "manual"
+    },
+    "Direct mode communicates with the transmitter directly. You can start, stop and calibrate sessions here. While direct mode is on, the Dexcom app must not be connected to this transmitter.": {
+      "comment": "Footer explaining direct mode",
+      "extractionState": "manual"
+    },
+    "Discard the applicator. Follow your local rules for items that touched blood.": {
+      "comment": "Insert step 9 note",
+      "extractionState": "manual"
+    },
+    "Do not dose from early readings": {
+      "comment": "Warm-up callout title",
+      "extractionState": "manual"
+    },
+    "Do not make insulin decisions from the first readings after warmup, or from readings that do not match how you feel. Use a fingerstick meter instead, and follow the instructions of your care team.": {
+      "comment": "Warm-up callout body about dosing safety",
+      "extractionState": "manual"
+    },
+    "Do not touch the metal contacts. Do not scratch the bottom, because this can break the waterproof seal.": {
+      "comment": "Attach step 1 note",
+      "extractionState": "manual"
+    },
+    "Do not use it if the packaging is damaged or open. Keep the packaging until the session ends.": {
+      "comment": "Insert step 4 note",
+      "extractionState": "manual"
+    },
+    "Done": {
+      "comment": "Done button",
+      "extractionState": "manual"
+    },
+    "Enter a number.": {
+      "comment": "Validation message for non-numeric calibration entry",
+      "extractionState": "manual"
+    },
+    "Enter the Code": {
+      "comment": "Return to entering the sensor code",
+      "extractionState": "manual"
+    },
+    "Enter your sensor code": {
+      "comment": "Sensor code screen heading",
+      "extractionState": "manual"
+    },
+    "Enter your transmitter ID": {
+      "comment": "Transmitter ID screen heading",
+      "extractionState": "manual"
+    },
+    "Entered at %@. The app sends it when the transmitter connects.": {
+      "comment": "Pending calibration detail (1: time entered)",
+      "extractionState": "manual"
+    },
+    "Expected to expire": {
+      "comment": "Transmitter detail label for expiry",
+      "extractionState": "manual"
+    },
+    "Fingersticks only": {
+      "comment": "Calibration advice heading: fingersticks only",
+      "extractionState": "manual"
+    },
+    "Firmware": {
+      "comment": "Transmitter detail label for firmware",
+      "extractionState": "manual"
+    },
+    "First used": {
+      "comment": "Transmitter detail label for activation date",
+      "extractionState": "manual"
+    },
+    "Fold the safety guard until it breaks. Discard it.": {
+      "comment": "Insert step 7 body",
+      "extractionState": "manual"
+    },
+    "Get the applicator with the sensor code that you entered. Remove its cover.": {
+      "comment": "Insert step 4 body",
+      "extractionState": "manual"
+    },
+    "HOW TO APPLY A SENSOR": {
+      "comment": "Apply-sensor help button",
+      "extractionState": "manual"
+    },
+    "How to apply a sensor": {
+      "comment": "Apply-sensor help screen title",
+      "extractionState": "manual"
+    },
+    "How to Calibrate": {
+      "comment": "Calibration how-page: navigation title and header text",
+      "extractionState": "manual"
+    },
+    "hr": {
+      "comment": "Unit after the hours-since-last-reading number",
+      "extractionState": "manual"
+    },
+    "hrs": {
+      "comment": "Hours unit after a remaining-time number",
+      "extractionState": "manual"
+    },
+    "IDs that start with 4 are Dexcom G5 transmitters. This app does not support them.": {
+      "comment": "Validation message for G5 transmitter ID",
+      "extractionState": "manual"
+    },
+    "In passive mode, you manage sessions and calibrations in the Dexcom app.": {
+      "comment": "Explanation replacing the session action buttons in passive mode",
+      "extractionState": "manual"
+    },
+    "INSERT SENSOR": {
+      "comment": "Section label for the insert-sensor steps",
+      "extractionState": "manual"
+    },
+    "Insert the sensor on clean skin in the centre of the oval, not on the adhesive itself.": {
+      "comment": "Insert step 3 note",
+      "extractionState": "manual"
+    },
+    "Keep at least 8 cm (3 inches) away from insulin pump sites and injection sites. Do not use scars, bony areas or the area at your waistband.": {
+      "comment": "Apply-sensor spacing instruction",
+      "extractionState": "manual"
+    },
+    "Keep the tab showing the sensor code. Do not touch the adhesive.": {
+      "comment": "Insert step 5 note",
+      "extractionState": "manual"
+    },
+    "Large Difference": {
+      "comment": "Title of the alert for a calibration far from the sensor reading",
+      "extractionState": "manual"
+    },
+    "Last checked": {
+      "comment": "Transmitter detail label for last battery read",
+      "extractionState": "manual"
+    },
+    "Last reading": {
+      "comment": "Label above the last reading row",
+      "extractionState": "manual"
+    },
+    "Left on your skin: the sensor wire and the transmitter holder. The sensor is in.": {
+      "comment": "Insert step 10 body",
+      "extractionState": "manual"
+    },
+    "Lifetime": {
+      "comment": "Transmitter details section header for lifetime",
+      "extractionState": "manual"
+    },
+    "Lift the applicator from your skin.": {
+      "comment": "Insert step 9 body",
+      "extractionState": "manual"
+    },
+    "Listen to the Dexcom app": {
+      "comment": "Connection mode option: passive",
+      "extractionState": "manual"
+    },
+    "Listening to the Dexcom app": {
+      "comment": "Pairing callout title in passive mode",
+      "extractionState": "manual"
+    },
+    "Looking for your transmitter…": {
+      "comment": "Pairing status: searching",
+      "extractionState": "manual"
+    },
+    "Low": {
+      "comment": "Battery level: low",
+      "extractionState": "manual"
+    },
+    "Meter Value": {
+      "comment": "Calibration entry row: the fingerstick value field",
+      "extractionState": "manual"
+    },
+    "mg/dL": {
+      "comment": "The short unit display string for milligrams of glucose per deciliter",
+      "extractionState": "manual"
+    },
+    "min": {
+      "comment": "Minutes unit after a remaining-time number",
+      "extractionState": "manual"
+    },
+    "min remaining": {
+      "comment": "Minutes unit after a remaining-time number, last unit shown",
+      "extractionState": "manual"
+    },
+    "mmol/L": {
+      "comment": "The short unit display string for millimoles of glucose per liter",
+      "extractionState": "manual"
+    },
+    "Model": {
+      "comment": "Transmitter detail label for model",
+      "extractionState": "manual"
+    },
+    "Modified transmitters can keep a sensor running after the standard 10 days. This length sets when this app shows your sensor as expired and sends the expiry alerts. It does not stop the session on the transmitter. If the transmitter keeps the session running, this app keeps getting readings and keeps using them. To end the session, use Stop Sensor Session. Sensor readings can drift when you wear a sensor longer. If a reading does not match how you feel, compare it with a fingerstick meter.": {
+      "comment": "Footer explaining extended session length and its accuracy caveat",
+      "extractionState": "manual"
+    },
+    "Next": {
+      "comment": "Next button",
+      "extractionState": "manual"
+    },
+    "Next reading in %1$@": {
+      "comment": "Accessibility label for the countdown to the next reading (1: duration)",
+      "extractionState": "manual"
+    },
+    "No code on your sensor?": {
+      "comment": "Sensor code callout title",
+      "extractionState": "manual"
+    },
+    "No readings for more than 20 minutes. Keep your phone near the transmitter.": {
+      "comment": "Status message after signal loss",
+      "extractionState": "manual"
+    },
+    "No Recent Reading": {
+      "comment": "Title of the alert for a calibration without a recent sensor reading",
+      "extractionState": "manual"
+    },
+    "No Sensor": {
+      "comment": "Status highlight when no session is running",
+      "extractionState": "manual"
+    },
+    "No sensor": {
+      "comment": "Why calibration is unavailable without a session",
+      "extractionState": "manual"
+    },
+    "No sensor session.": {
+      "comment": "Lifecycle row when no session runs",
+      "extractionState": "manual"
+    },
+    "Normal": {
+      "comment": "Battery level: within normal operating range",
+      "extractionState": "manual"
+    },
+    "Not on the first day": {
+      "comment": "Calibration advice heading: timing",
+      "extractionState": "manual"
+    },
+    "Not used": {
+      "comment": "Value when a session runs without a sensor code",
+      "extractionState": "manual"
+    },
+    "On the transmitter box, next to the barcode.": {
+      "comment": "Transmitter ID: location on the box",
+      "extractionState": "manual"
+    },
+    "Only Anubis transmitters have this channel. This channel is still in test. If readings stop, change back to Phone App. The change applies at the next connection of this app.": {
+      "comment": "Warning before switching to the Anubis extra Bluetooth slot",
+      "extractionState": "manual"
+    },
+    "Only when glucose is stable": {
+      "comment": "Calibration advice heading: stability",
+      "extractionState": "manual"
+    },
+    "Open Settings": {
+      "comment": "Open Settings button",
+      "extractionState": "manual"
+    },
+    "Optional: if you use a skin adhesive, draw an empty oval on the skin and let it dry.": {
+      "comment": "Insert step 3 body",
+      "extractionState": "manual"
+    },
+    "Or on the back of the transmitter itself.": {
+      "comment": "Transmitter ID: location on the transmitter",
+      "extractionState": "manual"
+    },
+    "Pair a new transmitter?": {
+      "comment": "Confirmation title for pairing a new transmitter",
+      "extractionState": "manual"
+    },
+    "Pair New Sensor": {
+      "comment": "Button to begin a new sensor session",
+      "extractionState": "manual"
+    },
+    "Pair New Transmitter": {
+      "comment": "Row to pair a different transmitter",
+      "extractionState": "manual"
+    },
+    "Pairing": {
+      "comment": "Navigation title for pairing screen",
+      "extractionState": "manual"
+    },
+    "Passive Mode": {
+      "comment": "Toggle label for passive (listen-only) mode",
+      "extractionState": "manual"
+    },
+    "Passive mode listens to the Dexcom G6 or ONE app on this phone. That app must be installed and must run a sensor session with this transmitter. Start, stop and calibrate in the Dexcom app.": {
+      "comment": "Footer explaining passive mode",
+      "extractionState": "manual"
+    },
+    "Passive mode never pairs with the transmitter. The Dexcom G6 or ONE app must be installed and connected to this transmitter. This app listens to the session of the Dexcom app.": {
+      "comment": "Pairing callout body in passive mode",
+      "extractionState": "manual"
+    },
+    "Pending Calibration": {
+      "comment": "Row label for a calibration the app did not send yet",
+      "extractionState": "manual"
+    },
+    "Phone App (Default)": {
+      "comment": "Bluetooth slot option: the Dexcom phone app slot",
+      "extractionState": "manual"
+    },
+    "Press the wide end of the transmitter until it clicks into the holder.": {
+      "comment": "Attach step 4 body",
+      "extractionState": "manual"
+    },
+    "Push and release the button to insert the sensor.": {
+      "comment": "Insert step 8 body",
+      "extractionState": "manual"
+    },
+    "Put the applicator flat against your skin, horizontally and not upright. Then push it firmly against your skin.": {
+      "comment": "Insert step 6 body",
+      "extractionState": "manual"
+    },
+    "Read Before Calibrating": {
+      "comment": "Button on the calibration entry page that opens the full advice",
+      "extractionState": "manual"
+    },
+    "Read on Apple Watch": {
+      "comment": "Toggle for the watch reading the G6 transmitter directly",
+      "extractionState": "manual"
+    },
+    "Read on Apple Watch?": {
+      "comment": "Confirmation title for the watch reading the G6 transmitter directly",
+      "extractionState": "manual"
+    },
+    "Readings appear when they arrive from the transmitter, about every 5 minutes.": {
+      "comment": "Explanation shown once warm-up has completed",
+      "extractionState": "manual"
+    },
+    "Readings may be missing or late. The transmitter may respond slowly or not at all. This includes when you stop a session or calibrate. Replace the transmitter as soon as possible. If readings stop, measure your glucose with a fingerstick meter.": {
       "comment": "Settings banner body when the transmitter battery is very low",
       "extractionState": "manual"
     },
-    "Sensor Failed": {
-      "extractionState": "manual",
-      "comment": "Status highlight for failed sensor"
+    "Receiver or Pump": {
+      "comment": "Bluetooth slot option: the Dexcom receiver or pump slot",
+      "extractionState": "manual"
     },
-    "Sensor Warmup": {
-      "extractionState": "manual",
-      "comment": "Status highlight during warm-up"
+    "Recommended": {
+      "comment": "Badge on the recommended connection mode",
+      "extractionState": "manual"
     },
-    "Transmitter Expired": {
-      "extractionState": "manual",
-      "comment": "Status highlight when the transmitter is past end of life"
+    "Remove both adhesive labels.": {
+      "comment": "Insert step 5 body",
+      "extractionState": "manual"
     },
-    "No Sensor": {
-      "extractionState": "manual",
-      "comment": "Status highlight when no session is running"
+    "Remove the transmitter from its box. Clean the bottom with an alcohol wipe and let it dry.": {
+      "comment": "Attach step 1 body",
+      "extractionState": "manual"
     },
-    "Sensor Expired": {
-      "extractionState": "manual",
-      "comment": "Status highlight for expired sensor"
+    "Replace Now": {
+      "comment": "Battery level: very low, replace transmitter",
+      "extractionState": "manual"
     },
-    "Calibration Needed": {
-      "extractionState": "manual",
-      "comment": "Status highlight when a calibration is requested"
+    "Replace Sensor": {
+      "comment": "Last reading row text once the session is over",
+      "extractionState": "manual"
     },
-    "Signal Loss": {
-      "extractionState": "manual",
-      "comment": "Status highlight for signal loss"
+    "Replace your sensor now. You get no glucose readings until you replace it.": {
+      "comment": "Status message once the session is over",
+      "extractionState": "manual"
     },
-    "This app": {
-      "extractionState": "manual",
-      "comment": "Fallback when the host app name cannot be read"
+    "Reported lifetime": {
+      "comment": "Transmitter detail label for reported lifetime",
+      "extractionState": "manual"
     },
-    "Transmitter ID": {
-      "extractionState": "manual",
-      "comment": "Navigation title for transmitter ID entry"
+    "Resistance": {
+      "comment": "Transmitter detail label for battery resistance",
+      "extractionState": "manual"
+    },
+    "Rub your fingers around the patch three times to secure it.": {
+      "comment": "Attach step 5 body",
+      "extractionState": "manual"
+    },
+    "Save": {
+      "comment": "Save session length button",
+      "extractionState": "manual"
+    },
+    "Save Anyway": {
+      "comment": "Confirm a session length that ends the current sensor",
+      "extractionState": "manual"
+    },
+    "Scan applicator code": {
+      "comment": "Scan applicator barcode button",
+      "extractionState": "manual"
+    },
+    "Scan package code": {
+      "comment": "Scan package barcode button",
+      "extractionState": "manual"
+    },
+    "Sensor": {
+      "comment": "Settings section: sensor",
+      "extractionState": "manual"
     },
     "Sensor Code": {
-      "extractionState": "manual",
-      "comment": "Navigation title for sensor code entry"
+      "comment": "Navigation title for sensor code entry",
+      "extractionState": "manual"
     },
-    "Applying Your Sensor": {
-      "extractionState": "manual",
-      "comment": "Navigation title for placement guide"
+    "Sensor Could Not Start": {
+      "comment": "Title shown when the last session start failed",
+      "extractionState": "manual"
     },
-    "Pairing": {
-      "extractionState": "manual",
-      "comment": "Navigation title for pairing screen"
+    "Sensor Ending Soon": {
+      "comment": "Status title in the last 24 hours of a session",
+      "extractionState": "manual"
+    },
+    "Sensor Expiration": {
+      "comment": "Row label for the sensor expiration time",
+      "extractionState": "manual"
+    },
+    "Sensor Expired": {
+      "comment": "Status highlight for expired sensor",
+      "extractionState": "manual"
+    },
+    "Sensor expired.": {
+      "comment": "Lifecycle row once the session is over",
+      "extractionState": "manual"
+    },
+    "Sensor expires in:": {
+      "comment": "Lifecycle row label during the session, followed by the remaining time",
+      "extractionState": "manual"
+    },
+    "Sensor Failed": {
+      "comment": "Status highlight for failed sensor",
+      "extractionState": "manual"
+    },
+    "Sensor failed.": {
+      "comment": "Lifecycle row after a sensor failure",
+      "extractionState": "manual"
+    },
+    "Sensor OK": {
+      "comment": "Status title during a normal session",
+      "extractionState": "manual"
+    },
+    "Sensor Reading": {
+      "comment": "Calibration entry row: the current sensor value",
+      "extractionState": "manual"
+    },
+    "Sensor session found": {
+      "comment": "Pairing success label for an existing session",
+      "extractionState": "manual"
+    },
+    "Sensor Start": {
+      "comment": "Row label for the sensor start time",
+      "extractionState": "manual"
+    },
+    "Sensor start time unknown.": {
+      "comment": "Lifecycle row when the session start is unknown",
+      "extractionState": "manual"
+    },
+    "Sensor Warmup": {
+      "comment": "Status highlight during warm-up",
+      "extractionState": "manual"
+    },
+    "Sent at the next connection": {
+      "comment": "Calibration advice heading: when it is sent",
+      "extractionState": "manual"
+    },
+    "Session Length": {
+      "comment": "Navigation title for sensor life settings",
+      "extractionState": "manual"
+    },
+    "Should end at %1$@, in about %2$d minutes": {
+      "comment": "Warm-up completion time (1: time, 2: minutes remaining)",
+      "extractionState": "manual"
+    },
+    "Signal Loss": {
+      "comment": "Status highlight for signal loss",
+      "extractionState": "manual"
+    },
+    "Signal Lost": {
+      "comment": "Status title after signal loss",
+      "extractionState": "manual"
+    },
+    "Slide the transmitter tab into the slot at the narrow end of the holder.": {
+      "comment": "Attach step 3 body",
+      "extractionState": "manual"
+    },
+    "Start a new sensor to get glucose readings.": {
+      "comment": "Status message without a session",
+      "extractionState": "manual"
+    },
+    "Start a sensor in the Dexcom app to get glucose readings.": {
+      "comment": "Status message without a session in passive mode",
+      "extractionState": "manual"
+    },
+    "Start Without a Code": {
+      "comment": "Button to start a session with no sensor code",
+      "extractionState": "manual"
+    },
+    "Start without a sensor code?": {
+      "comment": "Confirmation title for a code-less session",
+      "extractionState": "manual"
+    },
+    "STEP %d of 10": {
+      "comment": "Insert-sensor step counter (1: step number)",
+      "extractionState": "manual"
+    },
+    "STEP %d of 4": {
+      "comment": "Attach-transmitter step counter (1: step number)",
+      "extractionState": "manual"
+    },
+    "Still looking": {
+      "comment": "Pairing troubleshooting title",
+      "extractionState": "manual"
+    },
+    "Stop Not Sent": {
+      "comment": "Title shown when a session stop failed to send",
+      "extractionState": "manual"
+    },
+    "Stop Not Sent Yet": {
+      "comment": "Title shown while a session stop has waited several connection cycles",
+      "extractionState": "manual"
+    },
+    "Stop Sensor Session": {
+      "comment": "Button to stop the sensor session",
+      "extractionState": "manual"
+    },
+    "Stop Session": {
+      "comment": "Confirm stop session",
+      "extractionState": "manual"
+    },
+    "Stop this sensor session?": {
+      "comment": "Confirmation title for stopping a session",
+      "extractionState": "manual"
+    },
+    "Stopping Sensor Session…": {
+      "comment": "Disabled row shown while a session stop waits for the transmitter",
+      "extractionState": "manual"
+    },
+    "Switch to Direct Mode": {
+      "comment": "Confirm turning passive mode off",
+      "extractionState": "manual"
+    },
+    "Switch to direct mode?": {
+      "comment": "Confirmation title for turning passive mode off",
+      "extractionState": "manual"
+    },
+    "Tap Pair on the iOS prompt": {
+      "comment": "Pairing callout title while awaiting the prompt",
+      "extractionState": "manual"
+    },
+    "Temperature": {
+      "comment": "Transmitter detail label for temperature",
+      "extractionState": "manual"
+    },
+    "The 4-digit code is on the adhesive label of the applicator. Each sensor has its own code. Use the code from the applicator that you will insert. A code from a different applicator makes readings inaccurate.": {
+      "comment": "Sensor code: where to find it",
+      "extractionState": "manual"
+    },
+    "The app could not send the stop to the transmitter. The session continues. Keep your phone near the transmitter and stop the session again.": {
+      "comment": "Shown when a session stop failed to send",
+      "extractionState": "manual"
+    },
+    "The app could not send your last calibration to the transmitter. The transmitter did not use it. To calibrate, do a new fingerstick test and enter the value.": {
+      "comment": "Shown when a calibration failed to send or expired unsent",
+      "extractionState": "manual"
+    },
+    "The app does not accept calibrations during warmup. During the first 12 to 24 hours, readings can still settle. Wait a day before you decide that the sensor is wrong.": {
+      "comment": "Calibration advice: timing",
+      "extractionState": "manual"
+    },
+    "The camera couldn't start. Try again or type the code manually.": {
+      "comment": "Scanner failed to start",
+      "extractionState": "manual"
+    },
+    "The camera couldn't start. Try again or type the ID manually.": {
+      "comment": "Scanner failed to start",
+      "extractionState": "manual"
+    },
+    "The sensor start is in the queue. The app sends it when the transmitter connects again. This can take up to 5 minutes.": {
+      "comment": "Shown while a session start is waiting for the next connection",
+      "extractionState": "manual"
+    },
+    "The session stop is in the queue. The app sends it when the transmitter connects again. This can take up to 5 minutes. Readings continue until then.": {
+      "comment": "Shown while a session stop is waiting for the next connection",
+      "extractionState": "manual"
+    },
+    "The site must be fully dry. If it is not dry, the adhesive does not stick.": {
+      "comment": "Insert step 2 note",
+      "extractionState": "manual"
+    },
+    "The stop is still in the queue, so the session continues. The app sends the stop when the transmitter connects. Keep your phone near the transmitter. If the transmitter battery is low, the transmitter may not connect.": {
+      "comment": "Shown while a session stop has waited several connection cycles",
+      "extractionState": "manual"
+    },
+    "The transmitter checks every calibration. It may accept the value, ask for a second value, or reject it. When it asks for a value, a notification tells you.": {
+      "comment": "Calibration advice: refusals",
+      "extractionState": "manual"
+    },
+    "The transmitter connects about every 5 minutes. The app sends the calibration at the next connection. Until then, the settings screen shows it as pending. If the app cannot send it in time, a notification tells you. Then you can enter a new value.": {
+      "comment": "Calibration advice: when it is sent",
+      "extractionState": "manual"
+    },
+    "The transmitter may refuse it": {
+      "comment": "Calibration advice heading: refusals",
+      "extractionState": "manual"
+    },
+    "The trend must be flat. Do not calibrate if a meal, insulin, a correction or exercise in about the last hour can change your glucose. Do not calibrate while you treat a low. The sensor is several minutes behind blood glucose. A calibration while glucose changes teaches the sensor a wrong value.": {
+      "comment": "Calibration advice: stability",
+      "extractionState": "manual"
+    },
+    "The watch connects to the transmitter on its own Bluetooth channel. It continues to get readings when your phone is out of range. The watch only reads glucose. You start, stop and calibrate sessions on this phone.": {
+      "comment": "Footer explaining the watch reading the G6 transmitter directly",
+      "extractionState": "manual"
+    },
+    "The watch will use the channel of a Dexcom receiver or pump. If a receiver or pump gets glucose from this transmitter, that device loses its connection and gets no readings. Turn this on only if no receiver or pump uses this transmitter.": {
+      "comment": "Warning before the watch takes the receiver or pump Bluetooth slot",
+      "extractionState": "manual"
+    },
+    "The watch will use the channel of the Dexcom app. Do not connect the Dexcom app to this transmitter while the watch reads it.": {
+      "comment": "Warning before the watch takes the phone app Bluetooth slot",
+      "extractionState": "manual"
+    },
+    "The watch will use the extra channel of Anubis transmitters. This channel is still in test. If the watch stops getting readings, turn this off.": {
+      "comment": "Warning before the watch takes the Anubis extra Bluetooth slot",
+      "extractionState": "manual"
+    },
+    "There is no recent sensor reading, so the app cannot compare your meter value. A large difference can make the sensor less accurate.": {
+      "comment": "Calibration warning when there is no recent sensor reading to compare",
+      "extractionState": "manual"
+    },
+    "There is no recent sensor reading. Wait for the next reading.": {
+      "comment": "Calibration entry warning: no recent reading",
+      "extractionState": "manual"
+    },
+    "This also changes your current sensor. With %1$@, it ends on %2$@.": {
+      "comment": "Session length footer while a session runs (1: length in days, 2: end date)",
+      "extractionState": "manual"
+    },
+    "This app": {
+      "comment": "Fallback when the host app name cannot be read",
+      "extractionState": "manual"
+    },
+    "This app communicates with the transmitter directly. You start and stop sensor sessions and enter sensor codes and calibrations here. The Dexcom app must not be connected to this transmitter.": {
+      "comment": "Direct mode explanation",
+      "extractionState": "manual"
+    },
+    "This app does not know that code. Check the digits on the applicator label, or start without a code.": {
+      "comment": "Validation message for unrecognized sensor code",
+      "extractionState": "manual"
+    },
+    "This app listens to the session that the Dexcom G6 or ONE app runs on this phone. You need the Dexcom app. You manage sessions, sensor codes and calibrations in the Dexcom app.": {
+      "comment": "Passive mode explanation",
+      "extractionState": "manual"
+    },
+    "This app stops reading from your transmitter. Your sensor session continues on the transmitter.": {
+      "comment": "Confirmation message for removing the CGM",
+      "extractionState": "manual"
+    },
+    "This app uses the channel that is usually for a Dexcom receiver or pump. The phone app channel stays free for another device.": {
+      "comment": "Footer for the receiver or pump Bluetooth slot",
+      "extractionState": "manual"
+    },
+    "This app uses the extra channel of Anubis transmitters. The other two channels stay free for other devices.": {
+      "comment": "Footer for the Anubis extra Bluetooth slot",
+      "extractionState": "manual"
+    },
+    "This app uses the same Bluetooth channel as the Dexcom app. Change it only if another device, such as a watch, needs this channel.": {
+      "comment": "Footer for the phone app Bluetooth slot",
+      "extractionState": "manual"
+    },
+    "This app works with Dexcom G6 and Dexcom ONE transmitters. This app does not support older G5 transmitters. Their IDs start with 4.": {
+      "comment": "Transmitter ID: supported hardware note",
+      "extractionState": "manual"
+    },
+    "This code has no sensor code. Scan the code on the applicator label, not the code on the sensor box.": {
+      "comment": "Scanner hint: barcode without a sensor code",
+      "extractionState": "manual"
+    },
+    "This code has no transmitter ID. Scan a code on the transmitter box.": {
+      "comment": "Scanner hint: barcode without a transmitter ID",
+      "extractionState": "manual"
+    },
+    "This code has no transmitter ID. Try the other code on the transmitter box.": {
+      "comment": "Scanner hint: Dexcom barcode without a transmitter ID",
+      "extractionState": "manual"
+    },
+    "This is %1$@ away from the current sensor reading. A change this large can make the sensor less accurate. Try to keep each calibration within %2$@ of the sensor reading.": {
+      "comment": "Calibration deviation warning (1: deviation with unit, 2: recommended maximum with unit)",
+      "extractionState": "manual"
+    },
+    "This sensor is less than one day old. Its readings may still settle.": {
+      "comment": "Calibration entry warning: sensor in its first day",
+      "extractionState": "manual"
+    },
+    "This transmitter is at the end of its life. It cannot start a new sensor. To pair a new transmitter, go to Transmitter Details.": {
+      "comment": "Status message when the transmitter is past its life",
+      "extractionState": "manual"
+    },
+    "This transmitter is past the end of its life. It still sends readings for a running session, but it cannot start a new sensor.": {
+      "comment": "Footer shown when the transmitter has expired",
+      "extractionState": "manual"
+    },
+    "This transmitter reports an extended lifetime of 180 days, so it is a modified transmitter. Warmup is shorter, and you can select the session length.": {
+      "comment": "Footer explaining Anubis detection",
+      "extractionState": "manual"
+    },
+    "Transmitter": {
+      "comment": "Navigation title for transmitter details",
+      "extractionState": "manual"
+    },
+    "Transmitter Battery Very Low": {
+      "comment": "Settings warning title when the transmitter battery is very low",
+      "extractionState": "manual"
+    },
+    "Transmitter Details": {
+      "comment": "Row to transmitter details",
+      "extractionState": "manual"
+    },
+    "Transmitter Expired": {
+      "comment": "Status highlight when the transmitter is past end of life",
+      "extractionState": "manual"
+    },
+    "Transmitter ID": {
+      "comment": "Navigation title for transmitter ID entry",
+      "extractionState": "manual"
     },
     "Transmitter Low": {
       "comment": "Status highlight when the transmitter battery is very low",
       "extractionState": "manual"
     },
-    "Transmitter battery very low": {
-      "comment": "Settings banner title when the transmitter battery is very low",
+    "Turn On": {
+      "comment": "Confirm the watch reading the G6 transmitter directly",
       "extractionState": "manual"
     },
-    "Warm-Up": {
-      "extractionState": "manual",
-      "comment": "Navigation title for warm-up screen"
-    },
-    "Dexcom G6 / ONE": {
-      "extractionState": "manual",
-      "comment": "Navigation title for settings"
-    },
-    "Calibration": {
-      "extractionState": "manual",
-      "comment": "Navigation title for calibration"
-    },
-    "Transmitter": {
-      "extractionState": "manual",
-      "comment": "Navigation title for transmitter details"
-    },
-    "Session Length": {
-      "extractionState": "manual",
-      "comment": "Navigation title for sensor life settings"
-    },
-    "Dexcom Share": {
-      "extractionState": "manual",
-      "comment": "Navigation title for Share upload settings"
-    },
-    "INSERT SENSOR": {
-      "extractionState": "manual",
-      "comment": "Section label for the insert-sensor steps"
-    },
-    "STEP %d of 10": {
-      "extractionState": "manual",
-      "comment": "Insert-sensor step counter (1: step number)"
-    },
-    "Thoroughly wash and dry your hands.": {
-      "extractionState": "manual",
-      "comment": "Insert step 1 body"
-    },
-    "Clean the insertion site with alcohol. Let it dry.": {
-      "extractionState": "manual",
-      "comment": "Insert step 2 body"
-    },
-    "The site must be completely dry or the adhesive will not stick.": {
-      "extractionState": "manual",
-      "comment": "Insert step 2 note"
-    },
-    "Optional: if you use a skin adhesive, draw an empty oval on the skin and let it dry.": {
-      "extractionState": "manual",
-      "comment": "Insert step 3 body"
-    },
-    "Insert the sensor on clean skin in the centre of the oval, not on the adhesive itself.": {
-      "extractionState": "manual",
-      "comment": "Insert step 3 note"
-    },
-    "Take out the applicator whose sensor code you entered, and peel off its cover.": {
-      "extractionState": "manual",
-      "comment": "Insert step 4 body"
-    },
-    "Do not use it if the packaging is damaged or was already opened. Keep the packaging until the session is finished.": {
-      "extractionState": "manual",
-      "comment": "Insert step 4 note"
-    },
-    "Pull off both adhesive labels.": {
-      "extractionState": "manual",
-      "comment": "Insert step 5 body"
-    },
-    "Keep the tab showing the sensor code. Do not touch the adhesive.": {
-      "extractionState": "manual",
-      "comment": "Insert step 5 note"
-    },
-    "Place the applicator flat against your skin — horizontally, not upright — and press down firmly.": {
-      "extractionState": "manual",
-      "comment": "Insert step 6 body"
-    },
-    "Fold and break off the safety guard, then throw it away.": {
-      "extractionState": "manual",
-      "comment": "Insert step 7 body"
-    },
-    "Push and release the button to insert the sensor.": {
-      "extractionState": "manual",
-      "comment": "Insert step 8 body"
-    },
-    "Lift the applicator away.": {
-      "extractionState": "manual",
-      "comment": "Insert step 9 body"
-    },
-    "Dispose of the applicator following your local rules for items that have touched blood.": {
-      "extractionState": "manual",
-      "comment": "Insert step 9 note"
-    },
-    "Left on your skin: the sensor wire and the transmitter holder. The sensor is in.": {
-      "extractionState": "manual",
-      "comment": "Insert step 10 body"
-    },
-    "ATTACH TRANSMITTER": {
-      "extractionState": "manual",
-      "comment": "Section label for the attach-transmitter steps"
-    },
-    "STEP %d of 4": {
-      "extractionState": "manual",
-      "comment": "Attach-transmitter step counter (1: step number)"
-    },
-    "Take the transmitter out of its box and prepare it for use. Wipe the bottom with an alcohol wipe and let it dry.": {
-      "extractionState": "manual",
-      "comment": "Attach step 1 body"
-    },
-    "Do not touch the metal contacts and do not scratch the bottom — that can break the waterproof seal.": {
-      "extractionState": "manual",
-      "comment": "Attach step 1 note"
-    },
-    "Slide the transmitter tab into the slot at the narrow end of the holder.": {
-      "extractionState": "manual",
-      "comment": "Attach step 3 body"
-    },
-    "Press the wide end of the transmitter until it clicks into the holder.": {
-      "extractionState": "manual",
-      "comment": "Attach step 4 body"
-    },
-    "Rub your fingers around the patch three times to secure it.": {
-      "extractionState": "manual",
-      "comment": "Attach step 5 body"
-    },
-    "You are almost done — the sensor session starts next.": {
-      "extractionState": "manual",
-      "comment": "Attach step 5 note"
-    },
-    "Apply a new sensor": {
-      "extractionState": "manual",
-      "comment": "Apply-sensor screen title"
-    },
-    "Adults wear the sensor on the belly. Children aged 2 to 17 can use the belly or upper buttocks.": {
-      "extractionState": "manual",
-      "comment": "Apply-sensor site instruction"
-    },
-    "Keep at least 8 cm (3 inches) away from insulin pump sites and injection sites, and avoid scars, bony areas, and your waistband.": {
-      "extractionState": "manual",
-      "comment": "Apply-sensor spacing instruction"
-    },
-    "HOW TO APPLY A SENSOR": {
-      "extractionState": "manual",
-      "comment": "Apply-sensor help button"
-    },
-    "Next": {
-      "extractionState": "manual",
-      "comment": "Next button"
-    },
-    "How to apply a sensor": {
-      "extractionState": "manual",
-      "comment": "Apply-sensor help screen title"
-    },
-    "Done": {
-      "extractionState": "manual",
-      "comment": "Done button"
-    },
-    "CALIBRATE": {
-      "extractionState": "manual",
-      "comment": "Section label for the calibration steps"
-    },
-    "STEP %d of 3": {
-      "extractionState": "manual",
-      "comment": "Calibration step counter (1: step number)"
-    },
-    "Wash and dry your hands with soap and water — not a gel cleaner.": {
-      "extractionState": "manual",
-      "comment": "Calibration step 1 body"
-    },
-    "Poorly washed hands are behind most inaccurate meter readings, and an inaccurate reading teaches the sensor the wrong thing.": {
-      "extractionState": "manual",
-      "comment": "Calibration step 1 note"
-    },
-    "Take a blood sample from your fingertip and measure it with your meter.": {
-      "extractionState": "manual",
-      "comment": "Calibration step 2 body"
-    },
-    "Use a fingertip only — samples from other sites are less accurate. Use the same meter throughout a sensor session, and check that your strips are in date.": {
-      "extractionState": "manual",
-      "comment": "Calibration step 2 note"
-    },
-    "Enter the exact value your meter showed, within 5 minutes of the fingerstick.": {
-      "extractionState": "manual",
-      "comment": "Calibration step 3 body"
-    },
-    "Do not round the number or reuse an older reading. If more than 5 minutes have passed, measure again.": {
-      "extractionState": "manual",
-      "comment": "Calibration step 3 note"
-    },
-    "How to calibrate": {
-      "extractionState": "manual",
-      "comment": "Calibration help screen title"
-    },
-    "Enter a fingerstick value": {
-      "extractionState": "manual",
-      "comment": "Calibration screen heading"
-    },
-    "Use a fresh fingerstick reading from your meter, taken just now. Wash and dry your hands first — a value from unwashed fingers can be badly wrong and will teach the sensor the wrong thing.": {
-      "extractionState": "manual",
-      "comment": "Calibration instructions"
-    },
-    "HOW TO CALIBRATE": {
-      "extractionState": "manual",
-      "comment": "Calibration help button"
-    },
-    "It may take a few minutes": {
-      "extractionState": "manual",
-      "comment": "Calibration callout title"
-    },
-    "The calibration is sent the next time your transmitter connects, which can be up to 5 minutes away. The transmitter may accept it, ask for a second value, or reject it — this screen's status will tell you which.": {
-      "extractionState": "manual",
-      "comment": "Calibration callout body about delivery timing"
-    },
-    "Send Calibration": {
-      "extractionState": "manual",
-      "comment": "Calibration submit button"
-    },
-    "Enter a number.": {
-      "extractionState": "manual",
-      "comment": "Validation message for non-numeric calibration entry"
-    },
-    "Pair New Transmitter": {
-      "extractionState": "manual",
-      "comment": "Row to pair a different transmitter"
-    },
-    "Pair a new transmitter?": {
-      "extractionState": "manual",
-      "comment": "Confirmation title for pairing a new transmitter"
-    },
-    "Continue": {
-      "extractionState": "manual",
-      "comment": "Confirm pairing a new transmitter"
-    },
-    "Your current sensor session will end. A session lives on the transmitter, so it cannot move to a new one — you will start a fresh session after pairing, and can reuse the sensor you are wearing. Stop the sensor first if your old transmitter is still attached and you want it stopped cleanly. Your other settings are kept.": {
-      "extractionState": "manual",
-      "comment": "Confirmation message for pairing a new transmitter while a session is running"
-    },
-    "You will enter the new transmitter's ID and can then start a sensor session on it. Your other settings are kept.": {
-      "extractionState": "manual",
-      "comment": "Confirmation message for pairing a new transmitter with no session running"
-    },
-    "Model": {
-      "extractionState": "manual",
-      "comment": "Transmitter detail label for model"
-    },
-    "Firmware": {
-      "extractionState": "manual",
-      "comment": "Transmitter detail label for firmware"
-    },
     "Unknown": {
-      "extractionState": "manual",
-      "comment": "Placeholder for unknown value"
+      "comment": "Placeholder for unknown value",
+      "extractionState": "manual"
     },
-    "First used": {
-      "extractionState": "manual",
-      "comment": "Transmitter detail label for activation date"
+    "Use the Anubis extra channel?": {
+      "comment": "Confirmation title for switching to the Anubis extra Bluetooth slot",
+      "extractionState": "manual"
     },
-    "Expected to expire": {
-      "extractionState": "manual",
-      "comment": "Transmitter detail label for expiry"
+    "Use the receiver or pump channel?": {
+      "comment": "Confirmation title for switching to the receiver or pump Bluetooth slot",
+      "extractionState": "manual"
     },
-    "Reported lifetime": {
-      "extractionState": "manual",
-      "comment": "Transmitter detail label for reported lifetime"
-    },
-    "%d days": {
-      "extractionState": "manual",
-      "comment": "Number of days (1: day count)"
-    },
-    "Lifetime": {
-      "extractionState": "manual",
-      "comment": "Transmitter details section header for lifetime"
-    },
-    "This transmitter is past the end of its life. It still reports readings for a running session, but cannot start a new sensor.": {
-      "extractionState": "manual",
-      "comment": "Footer shown when the transmitter has expired"
-    },
-    "This transmitter reports an extended 180-day lifetime, which means it has been modified. Warm-up is shorter and you can choose how long sessions run.": {
-      "extractionState": "manual",
-      "comment": "Footer explaining Anubis detection"
-    },
-    "Session length: %d days": {
-      "extractionState": "manual",
-      "comment": "Session length value (1: day count)"
-    },
-    "Modified transmitters can keep a sensor running past the standard 10 days. This setting only changes when this app treats the session as finished; it does not change the sensor's accuracy. Sensor readings can drift the longer a sensor is worn, so check against a fingerstick meter if a reading does not match how you feel.": {
-      "extractionState": "manual",
-      "comment": "Footer explaining extended session length and its accuracy caveat"
-    },
-    "Upload to Dexcom Share": {
-      "extractionState": "manual",
-      "comment": "Toggle label for Share upload"
-    },
-    "Turning this on sends your readings to Dexcom Share so people who follow you can see them in the Dexcom Follow app. It is optional, and your readings still work in this app without it.": {
-      "extractionState": "manual",
-      "comment": "Footer explaining Share upload"
-    },
-    "Username": {
-      "extractionState": "manual",
-      "comment": "Share account username field"
-    },
-    "Password": {
-      "extractionState": "manual",
-      "comment": "Share account password field"
-    },
-    "Save Credentials": {
-      "extractionState": "manual",
-      "comment": "Button to save Share credentials"
-    },
-    "Dexcom Account": {
-      "extractionState": "manual",
-      "comment": "Section header for Share account"
-    },
-    "Your username and password are stored in the iOS Keychain on this device only. They are never written into app settings, logs, or backups of this app's data.": {
-      "extractionState": "manual",
-      "comment": "Footer explaining Keychain credential storage"
-    },
-    "Upload turned off and saved credentials removed.": {
-      "extractionState": "manual",
-      "comment": "Status message after disabling Share upload"
-    },
-    "Credentials saved to the Keychain.": {
-      "extractionState": "manual",
-      "comment": "Status message after saving Share credentials"
-    },
-    "Could not save your credentials. Try again.": {
-      "extractionState": "manual",
-      "comment": "Status message when saving Share credentials fails"
-    },
-    "Warming Up": {
-      "extractionState": "manual",
-      "comment": "Session phase: warm-up"
-    },
-    "Active": {
-      "extractionState": "manual",
-      "comment": "Session phase: active"
-    },
-    "Ending Soon": {
-      "extractionState": "manual",
-      "comment": "Session phase: expiring soon"
-    },
-    "Session Ended": {
-      "extractionState": "manual",
-      "comment": "Session phase: expired"
-    },
-    "No Signal": {
-      "extractionState": "manual",
-      "comment": "Session phase: signal loss"
-    },
-    "Dexcom G6": {
-      "extractionState": "manual",
-      "comment": "Introduction screen product title"
-    },
-    "%1$@ talks to your G6 or Dexcom ONE transmitter directly. It starts and stops sensor sessions, sends your calibrations, and fills in readings it missed.": {
-      "extractionState": "manual",
-      "comment": "Introduction: what the native driver does (1: app name)"
-    },
-    "You do not need the Dexcom app — and you must not let it use the same transmitter at the same time.": {
-      "extractionState": "manual",
-      "comment": "Introduction: single-app requirement"
-    },
-    "Enter your transmitter ID": {
-      "extractionState": "manual",
-      "comment": "Transmitter ID screen heading"
-    },
-    "On the transmitter box, next to the barcode.": {
-      "extractionState": "manual",
-      "comment": "Transmitter ID: location on the box"
-    },
-    "Or on the back of the transmitter itself.": {
-      "extractionState": "manual",
-      "comment": "Transmitter ID: location on the transmitter"
-    },
-    "6-character ID": {
-      "extractionState": "manual",
-      "comment": "Transmitter ID text field placeholder"
-    },
-    "This app works with Dexcom G6 and Dexcom ONE transmitters. Older G5 transmitters, whose IDs begin with 4, are not supported.": {
-      "extractionState": "manual",
-      "comment": "Transmitter ID: supported hardware note"
-    },
-    "IDs that begin with 4 belong to Dexcom G5 transmitters, which this app does not support.": {
-      "extractionState": "manual",
-      "comment": "Validation message for G5 transmitter ID"
-    },
-    "Enter your sensor code": {
-      "extractionState": "manual",
-      "comment": "Sensor code screen heading"
-    },
-    "The 4-digit code is on the applicator’s adhesive label, and is unique to that sensor. Use the code from the applicator you are about to insert — a code from a different one will make readings inaccurate.": {
-      "extractionState": "manual",
-      "comment": "Sensor code: where to find it"
-    },
-    "4-digit code": {
-      "extractionState": "manual",
-      "comment": "Sensor code text field placeholder"
-    },
-    "No code on your sensor?": {
-      "extractionState": "manual",
-      "comment": "Sensor code callout title"
-    },
-    "You can start without one. The transmitter will then ask you for two fingerstick glucose values after warm-up, and for one more each day. \"Calibration\" means telling the sensor what your meter reads, so it can correct itself.": {
-      "extractionState": "manual",
-      "comment": "Sensor code callout body explaining calibration"
+    "Use This Channel": {
+      "comment": "Confirm switching the transmitter Bluetooth slot",
+      "extractionState": "manual"
     },
     "Use This Code": {
-      "extractionState": "manual",
-      "comment": "Sensor code submit button"
-    },
-    "Start Without a Code": {
-      "extractionState": "manual",
-      "comment": "Button to start a session with no sensor code"
-    },
-    "Start without a sensor code?": {
-      "extractionState": "manual",
-      "comment": "Confirmation title for a code-less session"
-    },
-    "Enter the Code": {
-      "extractionState": "manual",
-      "comment": "Return to entering the sensor code"
-    },
-    "Without the code the sensor cannot use its factory calibration, and the transmitter will ask you for two fingerstick values after warm-up and one every day after that. The code is on the applicator label.": {
-      "extractionState": "manual",
-      "comment": "Confirmation message explaining a code-less session"
-    },
-    "That code isn't one this app recognizes. Check the digits on the applicator label, or start without a code.": {
-      "extractionState": "manual",
-      "comment": "Validation message for unrecognized sensor code"
-    },
-    "Connecting to your transmitter": {
-      "extractionState": "manual",
-      "comment": "Pairing screen heading"
-    },
-    "Your transmitter only talks to your phone about once every 5 minutes, so this can take a few minutes. Keep your phone nearby.": {
-      "extractionState": "manual",
-      "comment": "Pairing: explanation of the 5-minute cycle"
-    },
-    "Tap Pair on the iOS prompt": {
-      "extractionState": "manual",
-      "comment": "Pairing callout title while awaiting the prompt"
-    },
-    "Accept the Bluetooth pairing request within about a minute. If it disappears, the app tries again on the next connection.": {
-      "extractionState": "manual",
-      "comment": "Pairing callout body while awaiting the prompt"
-    },
-    "A pairing request will appear": {
-      "extractionState": "manual",
-      "comment": "Pairing callout title"
-    },
-    "The first time they connect, iOS shows a Bluetooth pairing request. Tap Pair within about a minute — if it disappears, the app will try again on the next connection.": {
-      "extractionState": "manual",
-      "comment": "Pairing callout body about the iOS prompt"
-    },
-    "Sensor session found": {
-      "extractionState": "manual",
-      "comment": "Pairing success label for an existing session"
-    },
-    "Still looking": {
-      "extractionState": "manual",
-      "comment": "Pairing troubleshooting title"
-    },
-    "Check that the Dexcom app is not connected to this transmitter, that the transmitter ID is exactly right, and that your phone is next to it. Bluetooth must be on.": {
-      "extractionState": "manual",
-      "comment": "Pairing troubleshooting body"
-    },
-    "Share Logs": {
-      "extractionState": "manual",
-      "comment": "Row to export the log files"
-    },
-    "Connected to your transmitter": {
-      "extractionState": "manual",
-      "comment": "Pairing status: connected"
-    },
-    "Waiting for you to accept pairing…": {
-      "extractionState": "manual",
-      "comment": "Pairing status: awaiting prompt"
-    },
-    "Looking for your transmitter…": {
-      "extractionState": "manual",
-      "comment": "Pairing status: searching"
-    },
-    "Your sensor is warming up": {
-      "extractionState": "manual",
-      "comment": "Warm-up screen heading"
-    },
-    "Warm-up takes about %d minutes. You will not get any glucose readings until it finishes.": {
-      "extractionState": "manual",
-      "comment": "Warm-up duration explanation (1: minutes)"
-    },
-    "Do not dose on early readings": {
-      "extractionState": "manual",
-      "comment": "Warm-up callout title"
-    },
-    "Do not make insulin decisions from the first readings after warm-up, or from readings that look wrong for how you feel. Use a fingerstick meter instead, and follow your care team's guidance.": {
-      "extractionState": "manual",
-      "comment": "Warm-up callout body about dosing safety"
-    },
-    "Trend": {
-      "extractionState": "manual",
-      "comment": "Reading detail label for trend"
-    },
-    "Sensor status": {
-      "extractionState": "manual",
-      "comment": "Reading detail label for algorithm state"
-    },
-    "Display only": {
-      "extractionState": "manual",
-      "comment": "Reading detail label for display-only flag"
-    },
-    "Yes": {
-      "extractionState": "manual",
-      "comment": "Affirmative"
-    },
-    "No": {
-      "extractionState": "manual",
-      "comment": "Negative"
-    },
-    "Reading": {
-      "extractionState": "manual",
-      "comment": "Reading detail section header"
-    },
-    "A display-only value has been shifted by a recent calibration. It is shown for continuity and is not used for dosing.": {
-      "extractionState": "manual",
-      "comment": "Footer explaining display-only readings"
-    },
-    "Device": {
-      "extractionState": "manual",
-      "comment": "Reading detail label for device"
-    },
-    "Identifier": {
-      "extractionState": "manual",
-      "comment": "Reading detail label for sync identifier"
-    },
-    "Source": {
-      "extractionState": "manual",
-      "comment": "Reading detail section header for source"
-    },
-    "The identifier is derived from the transmitter's own clock, so the same reading keeps one identity whether it arrives live or is filled in later.": {
-      "extractionState": "manual",
-      "comment": "Footer explaining the sync identifier"
-    },
-    "Latest Reading": {
-      "extractionState": "manual",
-      "comment": "Reading detail screen title"
-    },
-    "Not available": {
-      "extractionState": "manual",
-      "comment": "Value when the transmitter reports no trend"
-    },
-    "Sensor failed": {
-      "extractionState": "manual",
-      "comment": "Algorithm state: failed"
-    },
-    "Warming up": {
-      "extractionState": "manual",
-      "comment": "Algorithm state: warm-up"
-    },
-    "Session stopped": {
-      "extractionState": "manual",
-      "comment": "Algorithm state: stopped"
-    },
-    "Calibration requested": {
-      "extractionState": "manual",
-      "comment": "Algorithm state: needs calibration"
-    },
-    "OK": {
-      "extractionState": "manual",
-      "comment": "Algorithm state: ok"
-    },
-    "Unusable (code %d)": {
-      "extractionState": "manual",
-      "comment": "Algorithm state: unusable with raw code"
-    },
-    "Start time unknown": {
-      "extractionState": "manual",
-      "comment": "Detail when a session is running but its start is unknown"
-    },
-    "%@ until ready": {
-      "extractionState": "manual",
-      "comment": "Warm-up remaining (1: duration)"
-    },
-    "Replace sensor": {
-      "extractionState": "manual",
-      "comment": "Detail when the session is over"
-    },
-    "%@ remaining": {
-      "extractionState": "manual",
-      "comment": "Session remaining (1: duration)"
-    },
-    "—": {
-      "extractionState": "manual",
-      "comment": "Placeholder for missing value"
-    },
-    "Just now": {
-      "extractionState": "manual",
-      "comment": "Reading received less than a minute ago"
-    },
-    "%d min ago": {
-      "extractionState": "manual",
-      "comment": "Minutes since last reading (1: minutes)"
-    },
-    "%dd %dh": {
-      "extractionState": "manual",
-      "comment": "Duration in days and hours"
-    },
-    "%dh %dm": {
-      "extractionState": "manual",
-      "comment": "Duration in hours and minutes"
-    },
-    "%dm": {
-      "extractionState": "manual",
-      "comment": "Duration in minutes"
-    },
-    "Sensor start queued — it is sent the next time the transmitter connects, which can take up to 5 minutes.": {
-      "extractionState": "manual",
-      "comment": "Shown while a session start is waiting for the next connection"
-    },
-    "Sensor": {
-      "extractionState": "manual",
-      "comment": "Settings section: sensor"
-    },
-    "Last Reading": {
-      "extractionState": "manual",
-      "comment": "Settings section: last reading"
-    },
-    "No readings — replace the sensor.": {
-      "extractionState": "manual",
-      "comment": "Placeholder when the sensor has failed"
-    },
-    "Warming up — readings start soon.": {
-      "extractionState": "manual",
-      "comment": "Placeholder during warm-up"
-    },
-    "Waiting for first reading…": {
-      "extractionState": "manual",
-      "comment": "Placeholder before the first reading"
-    },
-    "Sensor started": {
-      "extractionState": "manual",
-      "comment": "Metadata label for sensor start"
-    },
-    "Session ends": {
-      "extractionState": "manual",
-      "comment": "Metadata label for session end"
-    },
-    "Sensor code": {
-      "extractionState": "manual",
-      "comment": "Metadata label for sensor code"
-    },
-    "Not used": {
-      "extractionState": "manual",
-      "comment": "Value when a session runs without a sensor code"
-    },
-    "Start New Sensor": {
-      "extractionState": "manual",
-      "comment": "Button to begin a new sensor session"
-    },
-    "Enter Calibration": {
-      "extractionState": "manual",
-      "comment": "Button to enter a calibration"
-    },
-    "After warm-up": {
-      "extractionState": "manual",
-      "comment": "Why calibration is unavailable during warm-up"
-    },
-    "No sensor": {
-      "extractionState": "manual",
-      "comment": "Why calibration is unavailable without a session"
-    },
-    "Stop Sensor Session": {
-      "extractionState": "manual",
-      "comment": "Button to stop the sensor session"
-    },
-    "Stop this sensor session?": {
-      "extractionState": "manual",
-      "comment": "Confirmation title for stopping a session"
-    },
-    "Stop Session": {
-      "extractionState": "manual",
-      "comment": "Confirm stop session"
-    },
-    "You will stop getting readings until you start a new sensor. A stopped session cannot be restarted.": {
-      "extractionState": "manual",
-      "comment": "Confirmation message for stopping a session"
-    },
-    "Calibration becomes available once warm-up finishes. Do not make insulin decisions from early readings — use a fingerstick meter and follow your care team's guidance.": {
-      "extractionState": "manual",
-      "comment": "Footer explaining warm-up restrictions"
-    },
-    "Transmitter Details": {
-      "extractionState": "manual",
-      "comment": "Row to transmitter details"
-    },
-    "Dexcom Share Upload": {
-      "extractionState": "manual",
-      "comment": "Row to Share upload settings"
-    },
-    "How to Apply a Sensor": {
-      "extractionState": "manual",
-      "comment": "Row to the placement guide"
-    },
-    "Remove CGM from App": {
-      "extractionState": "manual",
-      "comment": "Button to delete the CGM manager"
-    },
-    "Remove this CGM?": {
-      "extractionState": "manual",
-      "comment": "Confirmation title for removing the CGM"
-    },
-    "Remove CGM": {
-      "extractionState": "manual",
-      "comment": "Confirm CGM removal"
-    },
-    "This app will stop reading from your transmitter. Your sensor session keeps running on the transmitter itself.": {
-      "extractionState": "manual",
-      "comment": "Confirmation message for removing the CGM"
-    },
-    "“Dexcom”, “G6”, and “ONE” are trademarks of Dexcom, Inc., used here only to describe which devices are compatible. This app is not made by or endorsed by Dexcom.": {
-      "extractionState": "manual",
-      "comment": "Trademark attribution footer"
-    },
-    "Warm-up is finished": {
-      "extractionState": "manual",
-      "comment": "Warm-up screen heading once warm-up has completed"
-    },
-    "Readings will appear as they arrive from the transmitter, about every 5 minutes.": {
-      "extractionState": "manual",
-      "comment": "Explanation shown once warm-up has completed"
-    },
-    "Expected to finish at %1$@, about %2$d minutes from now": {
-      "extractionState": "manual",
-      "comment": "Warm-up completion time (1: time, 2: minutes remaining)"
-    },
-    "Calibrations must be between %1$@ and %2$@. If your meter reads outside that range, treat it and follow your care team's guidance instead of calibrating.": {
-      "extractionState": "manual",
-      "comment": "Validation message for out-of-range calibration (1: minimum with unit, 2: maximum with unit)"
+      "comment": "Sensor code submit button",
+      "extractionState": "manual"
     },
     "Voltage A": {
-      "extractionState": "manual",
-      "comment": "Transmitter detail label for battery A"
-    },
-    "%d mV": {
-      "extractionState": "manual",
-      "comment": "Voltage in millivolts (1: millivolts)"
+      "comment": "Transmitter detail label for battery A",
+      "extractionState": "manual"
     },
     "Voltage B": {
-      "extractionState": "manual",
-      "comment": "Transmitter detail label for battery B"
+      "comment": "Transmitter detail label for battery B",
+      "extractionState": "manual"
     },
-    "Resistance": {
-      "extractionState": "manual",
-      "comment": "Transmitter detail label for battery resistance"
+    "Voltage B is getting low. The transmitter should last until the end of your current sensor. Order a new transmitter now.": {
+      "comment": "Footer shown when battery B is low",
+      "extractionState": "manual"
     },
-    "Temperature": {
-      "extractionState": "manual",
-      "comment": "Transmitter detail label for temperature"
+    "Voltage B is very low. This transmitter may stop sending readings at any time, also during a session. Replace it as soon as possible.": {
+      "comment": "Footer shown when battery B is very low",
+      "extractionState": "manual"
     },
-    "%d °C": {
-      "extractionState": "manual",
-      "comment": "Temperature in Celsius (1: degrees)"
+    "Waiting for you to accept pairing…": {
+      "comment": "Pairing status: awaiting prompt",
+      "extractionState": "manual"
     },
-    "Last checked": {
-      "extractionState": "manual",
-      "comment": "Transmitter detail label for last battery read"
+    "Warming Up": {
+      "comment": "Status title during warm-up",
+      "extractionState": "manual"
     },
-    "Battery": {
-      "extractionState": "manual",
-      "comment": "Transmitter details section header for battery"
+    "Warming up.": {
+      "comment": "Lifecycle row during warm-up of unknown length",
+      "extractionState": "manual"
     },
-    "Voltage B is very low. This transmitter may stop sending readings at any time, even during a session. Replace it as soon as you can.": {
-      "extractionState": "manual",
-      "comment": "Footer shown when battery B is very low"
+    "Warming up:": {
+      "comment": "Lifecycle row label during warm-up, followed by the remaining time",
+      "extractionState": "manual"
     },
-    "Voltage B is getting low. The transmitter should finish the sensor you are wearing, but order a replacement now.": {
-      "extractionState": "manual",
-      "comment": "Footer shown when battery B is low"
+    "Warmup": {
+      "comment": "Navigation title for warm-up screen",
+      "extractionState": "manual"
     },
-    "Battery B is the cell that runs down first and determines whether the transmitter can finish a session.": {
-      "extractionState": "manual",
-      "comment": "Footer explaining what battery B means"
+    "Warmup is complete": {
+      "comment": "Warm-up screen heading once warm-up has completed",
+      "extractionState": "manual"
     },
-    "%1$@%2$@ per minute": {
-      "extractionState": "manual",
-      "comment": "Trend rate (1: sign, 2: formatted rate with unit)"
+    "Warmup takes about %d minutes. You get no glucose readings until it ends.": {
+      "comment": "Warm-up duration explanation (1: minutes)",
+      "extractionState": "manual"
     },
-    "%1$@%2$@/min": {
-      "extractionState": "manual",
-      "comment": "Trend rate (1: sign, 2: formatted rate with unit)"
+    "Wash and dry your hands fully.": {
+      "comment": "Insert step 1 body",
+      "extractionState": "manual"
+    },
+    "Wash and dry your hands with soap and water before the test. Do not use a hand gel. Sugar or lotion on a finger gives a wrong meter value, and the calibration teaches that value to the sensor.": {
+      "comment": "Calibration advice: clean hands",
+      "extractionState": "manual"
+    },
+    "Wash your hands first": {
+      "comment": "Calibration advice heading: clean hands",
+      "extractionState": "manual"
+    },
+    "When they connect for the first time, iOS shows a Bluetooth pairing request. Tap Pair within about a minute. If the request disappears, the app tries again at the next connection.": {
+      "comment": "Pairing callout body about the iOS prompt",
+      "extractionState": "manual"
+    },
+    "With %1$@, your current sensor ended on %2$@. The app shows it as expired and sends its expiry alerts immediately. The session on the transmitter continues until you stop it.": {
+      "comment": "Confirmation message when a shorter session length ends the current sensor (1: length in days, 2: end date)",
+      "extractionState": "manual"
+    },
+    "With a sensor code, the G6 is factory calibrated and does not need calibrations. A calibration tells the sensor to use your meter value instead of its own value. Calibrate only when a small difference stays for hours and more than one fingerstick confirms it.": {
+      "comment": "Calibration advice: calibration is optional",
+      "extractionState": "manual"
+    },
+    "With a sensor code, the G6 is factory calibrated. Calibrate only when glucose is steady.": {
+      "comment": "Calibration entry: caution shown every time",
+      "extractionState": "manual"
+    },
+    "Without the code, the sensor cannot use its factory calibration. The transmitter then asks for two fingerstick values after warmup, and for one value each day after that. The code is on the applicator label.": {
+      "comment": "Confirmation message explaining a code-less session",
+      "extractionState": "manual"
+    },
+    "You are almost done. The sensor session starts next.": {
+      "comment": "Attach step 5 note",
+      "extractionState": "manual"
+    },
+    "You can start without one. The transmitter then asks for two fingerstick glucose values after warmup, and for one more value each day.": {
+      "comment": "Sensor code callout body explaining calibration",
+      "extractionState": "manual"
+    },
+    "You enter the ID of the new transmitter. Then you can start a sensor session on it. Your other settings stay the same.": {
+      "comment": "Confirmation message for pairing a new transmitter with no session running",
+      "extractionState": "manual"
+    },
+    "You get no readings until you start a new sensor. You cannot restart a stopped session.": {
+      "comment": "Confirmation message for stopping a session",
+      "extractionState": "manual"
+    },
+    "Your current sensor session will end. The session is on the transmitter, so it cannot move to a new transmitter. After pairing, you start a new session. You can continue with the sensor that you wear now. If your old transmitter is still attached and you want a clean stop, stop the sensor first. Your other settings stay the same.": {
+      "comment": "Confirmation message for pairing a new transmitter while a session is running",
+      "extractionState": "manual"
+    },
+    "Your glucose is changing now. Wait until the trend is flat.": {
+      "comment": "Calibration entry warning: trend is not flat",
+      "extractionState": "manual"
+    },
+    "Your sensor is warming up": {
+      "comment": "Warm-up screen heading",
+      "extractionState": "manual"
+    },
+    "Your sensor is warming up. During the %@ warmup, you get no alerts, alarms or glucose readings.": {
+      "comment": "Status message during warmup (1: warmup duration, e.g. 2-hour)",
+      "extractionState": "manual"
+    },
+    "Your sensor reached the end of its session length. The transmitter still sends readings, and this app still uses them. Replace the sensor soon. To end the session, use Stop Sensor Session.": {
+      "comment": "Status message when the session length passed but readings still arrive",
+      "extractionState": "manual"
+    },
+    "Your sensor session ends in less than 24 hours. Prepare a new sensor.": {
+      "comment": "Status message in the last 24 hours of a session",
+      "extractionState": "manual"
+    },
+    "Your sensor stopped working. Remove it and replace it now. You get no glucose readings until you replace it.": {
+      "comment": "Status message after a sensor failure",
+      "extractionState": "manual"
+    },
+    "Your sensor works normally.": {
+      "comment": "Status message during a normal session",
+      "extractionState": "manual"
+    },
+    "Your sensor's end has already passed": {
+      "comment": "Confirmation title when a shorter session length ends the current sensor",
+      "extractionState": "manual"
+    },
+    "Your transmitter communicates with your phone about once every 5 minutes, so this can take a few minutes. Keep your phone near the transmitter.": {
+      "comment": "Pairing: explanation of the 5-minute cycle",
+      "extractionState": "manual"
+    },
+    "–": {
+      "comment": "Placeholder for a missing sensor reading",
+      "extractionState": "manual"
+    },
+    "– – –": {
+      "comment": "No glucose value representation (3 dashes for mg/dL)",
+      "extractionState": "manual"
     }
   },
-  "version": "1.0"
+  "version": "1.1"
 }

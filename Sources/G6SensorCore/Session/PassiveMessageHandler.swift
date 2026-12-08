@@ -47,13 +47,23 @@ final class PassiveMessageHandler {
     private let transmitterID: String
 
     /// Seeded from persisted state and corrected by every observed time
-    /// frame. The seed alone does not let a reading through: the sensor
-    /// session start only comes from a time frame, and a reading without one
-    /// would look like the session ended. Frames before the first time frame
-    /// are therefore still dropped.
+    /// frame.
     private(set) var activationDate: Date?
 
+    /// The persisted sensor session start. With the persisted activation it
+    /// dates a glucose frame seen before any time frame (the first one after
+    /// a launch or a migration from CGMBLEKit: another app often asks for
+    /// glucose before time). Without it such frames are dropped.
+    private let seededSessionStart: Date?
+
     private var lastTimeMessage: TransmitterTimeRxMessage?
+
+    /// A frame dated from the seeds must come out as the reading just taken:
+    /// at most a minute ahead of now, and no older than one reading interval
+    /// and a half. A wrong seed (the transmitter swapped or its session
+    /// restarted elsewhere) dates it far off and it is dropped instead.
+    static let seededReadingMaxAhead: TimeInterval = 60
+    static let seededReadingMaxAge: TimeInterval = 450
 
     private var lastCalibration: CalibrationDataRxMessage?
 
@@ -63,9 +73,10 @@ final class PassiveMessageHandler {
 
     private let log = OSLog(category: "PassiveMessageHandler")
 
-    init(transmitterID: String, activationDate: Date? = nil) {
+    init(transmitterID: String, activationDate: Date? = nil, sessionStartDate: Date? = nil) {
         self.transmitterID = transmitterID
         self.activationDate = activationDate
+        self.seededSessionStart = sessionStartDate
     }
 
     // MARK: - Authentication characteristic
@@ -104,6 +115,10 @@ final class PassiveMessageHandler {
             }
 
             guard let timeMessage = lastTimeMessage, let activationDate = activationDate else {
+                if let glucose = seededGlucose(message, at: date) {
+                    log.default("Glucose frame before any time frame: dated from the saved activation and session start")
+                    return [.glucose(glucose)]
+                }
                 return [.error(.observationError(
                     "Glucose frame observed before any time frame; cannot date it, dropping"))]
             }
@@ -162,6 +177,33 @@ final class PassiveMessageHandler {
     }
 
     // MARK: - Private
+
+    /// A glucose frame dated from the persisted activation and session start,
+    /// when both are known and give a plausible date for a live reading.
+    private func seededGlucose(_ message: GlucoseRxMessage, at date: Date) -> Glucose? {
+        guard let activation = activationDate, let sessionStart = seededSessionStart else {
+            return nil
+        }
+        let current = date.timeIntervalSince(activation)
+        let start = sessionStart.timeIntervalSince(activation)
+        guard current >= 0, current < Double(UInt32.max), start >= 0, start <= current else {
+            return nil
+        }
+        let timeMessage = TransmitterTimeRxMessage(status: 0, currentTime: UInt32(current), sessionStartTime: UInt32(start))
+        let glucose = Glucose(
+            transmitterID: transmitterID,
+            glucoseMessage: message,
+            timeMessage: timeMessage,
+            calibrationMessage: lastCalibration,
+            activationDate: activation
+        )
+        let age = date.timeIntervalSince(glucose.readDate)
+        guard age >= -Self.seededReadingMaxAhead, age <= Self.seededReadingMaxAge else {
+            log.default("Saved activation dates the glucose frame %{public}@ s from now: not using it", String(Int(-age)))
+            return nil
+        }
+        return glucose
+    }
 
     private func handleBackfillAcknowledgement(_ ack: GlucoseBackfillRxMessage) -> [PassiveEvent] {
         defer { backfillBuffer = nil }

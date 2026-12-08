@@ -352,6 +352,7 @@ public final class G6CGMManager: CGMManager {
                 id: state.transmitterID,
                 peripheralIdentifier: state.peripheralIdentifier,
                 activationDate: state.transmitterStartDate,
+                sessionStartDate: state.sensorStartDate,
                 reusingConnectionOf: previous
             )
         } else {

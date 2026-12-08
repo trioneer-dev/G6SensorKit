@@ -21,6 +21,14 @@ struct TransmitterTimeRxMessage: TransmitterRxMessage {
         return sessionStartTime != Self.noActiveSessionStartTime && sessionStartTime <= currentTime
     }
 
+    /// A time message rebuilt from saved dates rather than observed; see
+    /// `PassiveMessageHandler`'s seeded path.
+    init(status: UInt8, currentTime: UInt32, sessionStartTime: UInt32) {
+        self.status = status
+        self.currentTime = currentTime
+        self.sessionStartTime = sessionStartTime
+    }
+
     public init?(data: Data) {
         guard data.count == 16 && data.isCRCValid else {
             return nil

@@ -75,6 +75,67 @@ class PassiveMessageHandlerTests: XCTestCase {
         }
     }
 
+    // MARK: - Glucose before any time frame, dated from saved dates
+
+    /// The glucose fixture's timestamp, in seconds since activation.
+    private var glucoseTimestamp: TimeInterval {
+        TimeInterval(GlucoseRxMessage(data: glucoseFrame)!.glucose.timestamp)
+    }
+
+    func testSavedActivationAndSessionStartDateTheFirstGlucose() {
+        // Migrated or relaunched: the first frame arrives before the other
+        // app asks for the time. The reading is 60 s old.
+        let activation = now.addingTimeInterval(-glucoseTimestamp - 60)
+        let sessionStart = activation.addingTimeInterval(3600)
+        let handler = PassiveMessageHandler(transmitterID: "123456", activationDate: activation, sessionStartDate: sessionStart)
+        let events = handler.handleControl(glucoseFrame, at: now)
+
+        guard case .glucose(let glucose) = events.first, events.count == 1 else {
+            return XCTFail("Expected glucose, got \(events)")
+        }
+        XCTAssertEqual(204, glucose.glucoseMgDL)
+        XCTAssertEqual(now.addingTimeInterval(-60), glucose.readDate)
+        XCTAssertTrue(glucose.hasValidSensorSession)
+        XCTAssertEqual(sessionStart, glucose.sessionStartDate)
+    }
+
+    func testSavedDatesThatDateTheGlucoseFarOffAreNotUsed() {
+        // A wrong saved activation (transmitter swapped, or a restarted
+        // session) dates the frame far from now: dropped, as without seeds.
+        for offset in [-3600.0, -(PassiveMessageHandler.seededReadingMaxAge + 30), 120, 1_000_000] {
+            let activation = now.addingTimeInterval(-glucoseTimestamp + offset)
+            let handler = PassiveMessageHandler(transmitterID: "123456", activationDate: activation,
+                                                sessionStartDate: activation.addingTimeInterval(60))
+            let events = handler.handleControl(glucoseFrame, at: now)
+            guard case .error = events.first, events.count == 1 else {
+                return XCTFail("Offset \(offset): expected a single error, got \(events)")
+            }
+        }
+    }
+
+    func testSessionStartAfterNowIsNotUsed() {
+        let activation = now.addingTimeInterval(-glucoseTimestamp)
+        let handler = PassiveMessageHandler(transmitterID: "123456", activationDate: activation,
+                                            sessionStartDate: now.addingTimeInterval(600))
+        guard case .error = handler.handleControl(glucoseFrame, at: now).first else {
+            return XCTFail("Expected an error")
+        }
+    }
+
+    func testObservedTimeFrameTakesOverFromSavedDates() {
+        // Saved dates that would be accepted, but a time frame was seen:
+        // the observed one dates the reading.
+        let activation = now.addingTimeInterval(-glucoseTimestamp - 60)
+        let handler = PassiveMessageHandler(transmitterID: "123456", activationDate: activation,
+                                            sessionStartDate: activation.addingTimeInterval(3600))
+        handler.handleControl(timeFrame, at: now)
+        guard case .glucose(let glucose) = handler.handleControl(glucoseFrame, at: now).first else {
+            return XCTFail("Expected glucose")
+        }
+        let observed = now.addingTimeInterval(-TimeInterval(TransmitterTimeRxMessage(data: timeFrame)!.currentTime))
+        XCTAssertEqual(observed, glucose.activationDate)
+    }
+
     func testTimeFrameDerivesActivationDate() {
         let handler = handler()
         let events = handler.handleControl(timeFrame, at: now)

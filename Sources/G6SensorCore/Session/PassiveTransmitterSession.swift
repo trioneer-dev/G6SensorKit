@@ -60,13 +60,14 @@ public final class PassiveTransmitterSession: TransmitterSessioning {
 
     private let controlSubscription = Locked(ControlSubscription())
 
-    /// - Parameter activationDate: the persisted transmitter start date. It
-    ///   seeds the decoder, but readings still wait for an observed time
-    ///   frame (see `PassiveMessageHandler.activationDate`).
+    /// - Parameter activationDate: the persisted transmitter start date.
+    /// - Parameter sessionStartDate: the persisted sensor session start. With
+    ///   the activation it dates a glucose frame seen before any time frame,
+    ///   if that gives a plausible date (see `PassiveMessageHandler`).
     /// - Parameter previous: a stopped session whose connection this one takes over.
-    public init(id: String, peripheralIdentifier: UUID? = nil, activationDate: Date? = nil, reusingConnectionOf previous: (any TransmitterSessioning)? = nil) {
+    public init(id: String, peripheralIdentifier: UUID? = nil, activationDate: Date? = nil, sessionStartDate: Date? = nil, reusingConnectionOf previous: (any TransmitterSessioning)? = nil) {
         self.id = TransmitterID(id: id)
-        self.handler = Locked(PassiveMessageHandler(transmitterID: id, activationDate: activationDate))
+        self.handler = Locked(PassiveMessageHandler(transmitterID: id, activationDate: activationDate, sessionStartDate: sessionStartDate))
         self.connection = ownedConnection(of: previous) ?? TransmitterConnection(peripheralIdentifier: peripheralIdentifier)
 
         connection.delegate = self

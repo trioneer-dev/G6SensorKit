@@ -54,24 +54,63 @@ class PassiveMessageHandlerTests: XCTestCase {
 
     // MARK: - Time and glucose
 
-    func testGlucoseDroppedBeforeAnyTimeFrame() {
-        let events = handler().handleControl(glucoseFrame, at: now)
-
-        guard case .error(let error) = events.first, events.count == 1 else {
-            return XCTFail("Expected a single error, got \(events)")
-        }
-        guard case .observationError = error else {
-            return XCTFail("Expected observationError, got \(error)")
-        }
+    func testGlucoseBeforeAnyTimeFrameIsHeld() {
+        // Nothing to date it with yet: no event, no error.
+        XCTAssertTrue(handler().handleControl(glucoseFrame, at: now).isEmpty)
     }
 
     func testSeededActivationDateAloneCannotDateGlucose() {
         // The session start time comes from the time message, not the
-        // activation date, so a seeded date alone is not enough.
-        let events = handler(seedActivation: true).handleControl(glucoseFrame, at: now)
+        // activation date, so a seeded date alone is not enough: held.
+        XCTAssertTrue(handler(seedActivation: true).handleControl(glucoseFrame, at: now).isEmpty)
+    }
 
-        guard case .error = events.first, events.count == 1 else {
-            return XCTFail("Expected a single error, got \(events)")
+    // MARK: - Glucose held until the time frame that follows it
+
+    /// A time frame at `currentTime` seconds since activation.
+    private func timeFrame(currentTime: UInt32, sessionStart: UInt32) -> Data {
+        var data = Data([0x25, 0x00])
+        data.append(currentTime)
+        data.append(sessionStart)
+        data.append(UInt32(0))
+        return data.appendingCRC()
+    }
+
+    /// A glucose frame (0x31) taken at `timestamp` seconds since activation: 120 mg/dL, state OK.
+    private func glucoseFrame(timestamp: UInt32) -> Data {
+        var data = Data([0x31, 0x00])
+        data.append(UInt32(1000))
+        data.append(timestamp)
+        data.append(UInt16(120))
+        data.append(contentsOf: [0x06, 0x00])
+        return data.appendingCRC()
+    }
+
+    func testHeldGlucoseIsDatedByTheTimeFrameThatFollows() {
+        // A fresh setup: xDrip asks for glucose, then time, 0.1 s apart.
+        let handler = handler()
+        XCTAssertTrue(handler.handleControl(glucoseFrame(timestamp: 99_940), at: now).isEmpty)
+        let events = handler.handleControl(timeFrame(currentTime: 100_000, sessionStart: 3600), at: now.addingTimeInterval(0.1))
+
+        XCTAssertEqual(2, events.count)
+        guard case .transmitterTime = events.first, case .glucose(let glucose) = events.last else {
+            return XCTFail("Expected transmitterTime and glucose, got \(events)")
+        }
+        XCTAssertEqual(120, glucose.glucoseMgDL)
+        XCTAssertEqual(60, now.addingTimeInterval(0.1).timeIntervalSince(glucose.readDate), accuracy: 0.001)
+        XCTAssertTrue(glucose.hasValidSensorSession)
+
+        // Delivered once: the next time frame brings nothing more.
+        XCTAssertEqual(1, handler.handleControl(timeFrame(currentTime: 100_300, sessionStart: 3600), at: now.addingTimeInterval(300)).count)
+    }
+
+    func testHeldGlucoseThatIsNotTheLatestReadingIsDropped() {
+        // Held from an earlier link and dated an hour back: not the reading just taken.
+        let handler = handler()
+        XCTAssertTrue(handler.handleControl(glucoseFrame(timestamp: 96_400), at: now).isEmpty)
+        let events = handler.handleControl(timeFrame(currentTime: 100_000, sessionStart: 3600), at: now)
+        guard case .transmitterTime = events.first, events.count == 1 else {
+            return XCTFail("Expected only transmitterTime, got \(events)")
         }
     }
 
@@ -106,10 +145,8 @@ class PassiveMessageHandlerTests: XCTestCase {
             let activation = now.addingTimeInterval(-glucoseTimestamp + offset)
             let handler = PassiveMessageHandler(transmitterID: "123456", activationDate: activation,
                                                 sessionStartDate: activation.addingTimeInterval(60))
-            let events = handler.handleControl(glucoseFrame, at: now)
-            guard case .error = events.first, events.count == 1 else {
-                return XCTFail("Offset \(offset): expected a single error, got \(events)")
-            }
+            // Not dated from the seeds: held for a time frame instead.
+            XCTAssertTrue(handler.handleControl(glucoseFrame, at: now).isEmpty, "Offset \(offset)")
         }
     }
 
@@ -117,9 +154,7 @@ class PassiveMessageHandlerTests: XCTestCase {
         let activation = now.addingTimeInterval(-glucoseTimestamp)
         let handler = PassiveMessageHandler(transmitterID: "123456", activationDate: activation,
                                             sessionStartDate: now.addingTimeInterval(600))
-        guard case .error = handler.handleControl(glucoseFrame, at: now).first else {
-            return XCTFail("Expected an error")
-        }
+        XCTAssertTrue(handler.handleControl(glucoseFrame, at: now).isEmpty)
     }
 
     func testObservedTimeFrameTakesOverFromSavedDates() {

@@ -40,8 +40,9 @@ enum PassiveEvent {
 
 /// Stateful decoder for observed traffic. A glucose frame cannot be dated
 /// until a time frame has been observed (the glucose timestamp is seconds
-/// since transmitter activation), so time frames are cached; frames arriving
-/// before the first one are dropped with an observation error.
+/// since transmitter activation), so time frames are cached. A glucose frame
+/// arriving before the first one is dated from the saved activation and
+/// session start, or else held until the next time frame dates it.
 final class PassiveMessageHandler {
 
     private let transmitterID: String
@@ -53,15 +54,22 @@ final class PassiveMessageHandler {
     /// The persisted sensor session start. With the persisted activation it
     /// dates a glucose frame seen before any time frame (the first one after
     /// a launch or a migration from CGMBLEKit: another app often asks for
-    /// glucose before time). Without it such frames are dropped.
+    /// glucose before time). Without it such frames are held (`heldGlucose`).
     private let seededSessionStart: Date?
 
     private var lastTimeMessage: TransmitterTimeRxMessage?
 
-    /// A frame dated from the seeds must come out as the reading just taken:
+    /// A glucose frame seen before any time frame that the saved dates could
+    /// not date (a fresh setup has none). The other app usually asks for the
+    /// time right after the glucose, so the next time frame dates it.
+    private var heldGlucose: GlucoseRxMessage?
+
+    /// A glucose frame dated without a time frame of its own (from the seeds,
+    /// or held until the next one) must come out as the reading just taken:
     /// at most a minute ahead of now, and no older than one reading interval
     /// and a half. A wrong seed (the transmitter swapped or its session
-    /// restarted elsewhere) dates it far off and it is dropped instead.
+    /// restarted elsewhere), or a frame held from an earlier link, dates it
+    /// far off and it is dropped instead.
     static let seededReadingMaxAhead: TimeInterval = 60
     static let seededReadingMaxAge: TimeInterval = 450
 
@@ -107,7 +115,24 @@ final class PassiveMessageHandler {
             lastTimeMessage = message
             let activation = date.addingTimeInterval(-TimeInterval(message.currentTime))
             activationDate = activation
-            return [.transmitterTime(activationDate: activation)]
+            var events: [PassiveEvent] = [.transmitterTime(activationDate: activation)]
+            if let held = heldGlucose {
+                heldGlucose = nil
+                let glucose = Glucose(
+                    transmitterID: transmitterID,
+                    glucoseMessage: held,
+                    timeMessage: message,
+                    calibrationMessage: lastCalibration,
+                    activationDate: activation
+                )
+                if isLiveReading(glucose, at: date) {
+                    log.default("Held glucose frame dated by the time frame that followed it")
+                    events.append(.glucose(glucose))
+                } else {
+                    log.default("Held glucose frame is not the reading just taken: dropping it")
+                }
+            }
+            return events
 
         case .glucoseRx, .glucoseG6Rx:
             guard let message = GlucoseRxMessage(data: data) else {
@@ -119,8 +144,9 @@ final class PassiveMessageHandler {
                     log.default("Glucose frame before any time frame: dated from the saved activation and session start")
                     return [.glucose(glucose)]
                 }
-                return [.error(.observationError(
-                    "Glucose frame observed before any time frame; cannot date it, dropping"))]
+                log.default("Glucose frame before any time frame: holding it for the next time frame")
+                heldGlucose = message
+                return []
             }
 
             let glucose = Glucose(
@@ -197,12 +223,17 @@ final class PassiveMessageHandler {
             calibrationMessage: lastCalibration,
             activationDate: activation
         )
-        let age = date.timeIntervalSince(glucose.readDate)
-        guard age >= -Self.seededReadingMaxAhead, age <= Self.seededReadingMaxAge else {
-            log.default("Saved activation dates the glucose frame %{public}@ s from now: not using it", String(Int(-age)))
+        guard isLiveReading(glucose, at: date) else {
+            log.default("Saved activation dates the glucose frame %{public}@ s from now: not using it",
+                        String(Int(glucose.readDate.timeIntervalSince(date))))
             return nil
         }
         return glucose
+    }
+
+    private func isLiveReading(_ glucose: Glucose, at date: Date) -> Bool {
+        let age = date.timeIntervalSince(glucose.readDate)
+        return age >= -Self.seededReadingMaxAhead && age <= Self.seededReadingMaxAge
     }
 
     private func handleBackfillAcknowledgement(_ ack: GlucoseBackfillRxMessage) -> [PassiveEvent] {

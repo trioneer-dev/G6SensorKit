@@ -1096,6 +1096,18 @@
     "Waiting for Reading": {
       "extractionState": "manual",
       "comment": "Status highlight before the first reading arrives, after setup, a relaunch or a switch from CGMBLEKit"
+    },
+    "Known after the first reading.": {
+      "extractionState": "manual",
+      "comment": "Lifecycle row before the first reading, when the session is not known yet"
+    },
+    "Readings show here once the app connected to the transmitter receives its next one, within 5 minutes.": {
+      "extractionState": "manual",
+      "comment": "Status message before the first reading in passive mode"
+    },
+    "The first reading arrives within 5 minutes.": {
+      "extractionState": "manual",
+      "comment": "Status message before the first reading"
     }
   },
   "version": "1.1"

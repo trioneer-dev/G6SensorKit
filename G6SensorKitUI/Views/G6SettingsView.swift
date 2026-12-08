@@ -72,6 +72,9 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         if state.isTransmitterExpired, !state.hasActiveSession {
             return .transmitterExpired
         }
+        if cgmManager.isAwaitingFirstReading {
+            return .awaitingReading
+        }
         guard state.hasActiveSession else {
             return .noSession
         }
@@ -114,7 +117,7 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
             return 0
         case .expired, .failed:
             return 1
-        case .warmup, .active, .expiringSoon, .signalLoss:
+        case .warmup, .active, .expiringSoon, .signalLoss, .awaitingReading:
             break
         }
         if state.isInWarmup, let start = state.sensorStartDate {
@@ -133,7 +136,7 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         switch phase {
         case .warmup:
             return state.warmupEndDate.map { max(0, $0.timeIntervalSinceNow) }
-        case .active, .expiringSoon, .signalLoss:
+        case .active, .expiringSoon, .signalLoss, .awaitingReading:
             guard !state.hasSessionWithUnknownStart else { return nil }
             return state.sensorExpirationDate.map { max(0, $0.timeIntervalSinceNow) }
         case .noSession, .transmitterExpired, .expired, .failed:
@@ -326,7 +329,7 @@ struct G6SettingsView: View {
                     .foregroundColor(.secondary)
                 Spacer()
             }
-        case .warmup, .active, .expiringSoon, .signalLoss:
+        case .warmup, .active, .expiringSoon, .signalLoss, .awaitingReading:
             if let remaining = viewModel.remaining {
                 HStack(alignment: .lastTextBaseline) {
                     Text(viewModel.phase == .warmup
@@ -347,6 +350,8 @@ struct G6SettingsView: View {
                 HStack {
                     Text(viewModel.phase == .warmup
                          ? LocalizedString("Warming up.", comment: "Lifecycle row during warm-up of unknown length")
+                         : viewModel.phase == .awaitingReading
+                         ? LocalizedString("Known after the first reading.", comment: "Lifecycle row before the first reading, when the session is not known yet")
                          : LocalizedString("Sensor start time unknown.", comment: "Lifecycle row when the session start is unknown"))
                         .foregroundColor(.secondary)
                     Spacer()
@@ -542,6 +547,15 @@ struct G6SettingsView: View {
                 message: viewModel.state.passiveModeEnabled
                     ? LocalizedString("Start a sensor in the Dexcom app to get glucose readings.", comment: "Status message without a session in passive mode")
                     : LocalizedString("Start a new sensor to get glucose readings.", comment: "Status message without a session")
+            )
+        case .awaitingReading:
+            return Status(
+                icon: "antenna.radiowaves.left.and.right",
+                color: .secondary,
+                title: LocalizedString("Waiting for Reading", comment: "Status highlight before the first reading arrives, after setup, a relaunch or a switch from CGMBLEKit"),
+                message: viewModel.state.passiveModeEnabled
+                    ? LocalizedString("Readings show here once the app connected to the transmitter receives its next one, within 5 minutes.", comment: "Status message before the first reading in passive mode")
+                    : LocalizedString("The first reading arrives within 5 minutes.", comment: "Status message before the first reading")
             )
         case .warmup:
             return Status(

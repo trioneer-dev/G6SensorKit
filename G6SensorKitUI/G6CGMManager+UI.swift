@@ -93,6 +93,16 @@ extension G6CGMManager: CGMManagerUI {
             )
         }
 
+        // Before "No Sensor": a passive setup has not seen the other app's
+        // session yet, and a known session's first reading is not due yet.
+        if isAwaitingFirstReading {
+            return G6StatusHighlight(
+                localizedMessage: LocalizedString("Waiting for Reading", comment: "Status highlight before the first reading arrives, after setup, a relaunch or a switch from CGMBLEKit"),
+                imageName: "antenna.radiowaves.left.and.right",
+                state: .normalCGM
+            )
+        }
+
         if !state.hasActiveSession {
             return G6StatusHighlight(
                 localizedMessage: LocalizedString("No Sensor", comment: "Status highlight when no session is running"),
@@ -121,14 +131,6 @@ extension G6CGMManager: CGMManagerUI {
             return G6StatusHighlight(
                 localizedMessage: LocalizedString("Calibration Needed", comment: "Status highlight when a calibration is requested"),
                 imageName: "drop.fill",
-                state: .normalCGM
-            )
-        }
-
-        if isAwaitingFirstReading {
-            return G6StatusHighlight(
-                localizedMessage: LocalizedString("Waiting for Reading", comment: "Status highlight before the first reading arrives, after setup, a relaunch or a switch from CGMBLEKit"),
-                imageName: "antenna.radiowaves.left.and.right",
                 state: .normalCGM
             )
         }

@@ -44,12 +44,21 @@ public final class G6CGMManager: CGMManager {
     /// that the first reading is simply not due yet.
     public let startedAt = Date()
 
-    /// No reading has arrived yet, and it is too early to call that a signal loss.
+    /// No reading has arrived yet, and it is too early to call that a signal
+    /// loss, or (passive mode, nothing observed yet) to call it no sensor.
     public var isAwaitingFirstReading: Bool {
-        guard state.latestReading == nil, state.sensorStartDate != nil, !state.isInWarmup else {
+        guard state.latestReading == nil, !state.isInWarmup,
+              Date().timeIntervalSince(startedAt) <= Self.signalLossInterval
+        else {
             return false
         }
-        return Date().timeIntervalSince(startedAt) <= Self.signalLossInterval
+        if state.sensorStartDate != nil {
+            // A known session: its first reading is due, unless it is over.
+            return state.sensorExpirationDate.map { $0 > Date() } ?? true
+        }
+        // Passive mode, freshly set up: the other app's session has not been
+        // seen yet, so "no sensor" would be a guess.
+        return state.passiveModeEnabled && state.algorithmStateRawValue == nil
     }
 
     /// Ask for backfill once the gap since the last reading exceeds this.

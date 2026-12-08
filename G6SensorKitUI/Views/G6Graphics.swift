@@ -215,6 +215,8 @@ struct G6WipeGlyph: View {
 
 enum G6SessionPhase {
     case noSession
+    /// No reading yet: a session's first is not due yet, or passive mode has not seen the other app's session.
+    case awaitingReading
     case warmup
     case active
     case expiringSoon

@@ -182,6 +182,10 @@ final class HarnessViewModel: ObservableObject, TransmitterSessionDelegate, Tran
         append("⚠️ Accept the iOS pairing prompt within 60 seconds")
     }
 
+    func transmitterSessionDidDeferBond(_ session: any TransmitterSessioning) {
+        append("Bond needed, but bonding is off")
+    }
+
     // MARK: - TransmitterCommandSource (background queue)
 
     func dequeuePendingCommand(for session: any TransmitterSessioning) -> Command? {

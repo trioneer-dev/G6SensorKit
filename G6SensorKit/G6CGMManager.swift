@@ -132,6 +132,17 @@ public final class G6CGMManager: CGMManager {
         }
     }
 
+    /// Off: a connection that needs a bond waits instead of asking for it.
+    /// The pairing prompt shows on a watch only while the app is in front.
+    public var pairingAllowed: Bool {
+        get { lockedPairingAllowed.value }
+        set {
+            lockedPairingAllowed.value = newValue
+            (session as? TransmitterSession)?.bondingAllowed = newValue
+        }
+    }
+    private let lockedPairingAllowed = Locked(true)
+
     /// True once the transmitter has been authenticated and its clock read —
     /// the real proof that pairing succeeded.
     public var isPaired: Bool {
@@ -351,6 +362,7 @@ public final class G6CGMManager: CGMManager {
             )
             active.commandSource = self
             active.slot = state.effectiveTransmitterSlot
+            active.bondingAllowed = pairingAllowed
             session = active
         }
         session.delegate = self
@@ -923,6 +935,11 @@ extension G6CGMManager: TransmitterSessionDelegate {
 
     public func transmitterSessionDidRequestBond(_ session: any TransmitterSessioning) {
         log.default("Bond requested; user must accept the pairing prompt")
+        connectionPhase = .awaitingPairing
+    }
+
+    public func transmitterSessionDidDeferBond(_ session: any TransmitterSessioning) {
+        log.default("Not pairing now: it waits until the app is open, for the pairing prompt")
         connectionPhase = .awaitingPairing
     }
 

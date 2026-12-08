@@ -93,6 +93,11 @@ public protocol TransmitterSessionDelegate: AnyObject {
     /// within the keep-alive window (~60 s). Active sessions only — a
     /// passive session never writes, so it never bonds.
     func transmitterSessionDidRequestBond(_ session: any TransmitterSessioning)
+
+    /// The transmitter needs a bond, but bonding is off (`bondingAllowed`):
+    /// the session dropped the link without asking and tries again at the
+    /// next connection.
+    func transmitterSessionDidDeferBond(_ session: any TransmitterSessioning)
 }
 
 /// These methods are called on a private background queue. It is the responsibility of the client to ensure thread-safety.
@@ -172,6 +177,14 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
         set { lockedSlot.value = newValue }
     }
     private let lockedSlot: Locked<TransmitterSlot> = Locked(.default)
+
+    /// Off: a connection that needs a bond drops the link instead of asking.
+    /// The pairing prompt shows on a watch only while the app is in front.
+    public var bondingAllowed: Bool {
+        get { lockedBondingAllowed.value }
+        set { lockedBondingAllowed.value = newValue }
+    }
+    private let lockedBondingAllowed: Locked<Bool> = Locked(true)
 
     /// When set, the next connection cycle requests backfill for the window.
     /// Cleared after a successful backfill delivery.
@@ -284,6 +297,15 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
                                  String(describing: status.isBonded))
 
                 if !status.isBonded {
+                    guard self.bondingAllowed else {
+                        self.log.default("Not bonding now: waiting until the app is open, for the pairing prompt")
+                        peripheral.disconnect()
+                        self.delegateQueue.async {
+                            self.delegate?.transmitterSessionDidDeferBond(self)
+                        }
+                        return
+                    }
+
                     self.log.debug("Requesting bond")
                     try peripheral.requestBond(keepAliveSeconds: Self.pairingKeepAliveSeconds)
 

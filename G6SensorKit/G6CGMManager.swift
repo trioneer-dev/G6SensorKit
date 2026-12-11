@@ -937,6 +937,12 @@ extension G6CGMManager: TransmitterSessionDelegate {
         log.default("Transmitter clock read; activation %{public}@", String(describing: activationDate))
 
         mutateState { state in
+            // The session start is fixed in transmitter time, so it moves with the activation estimate.
+            state.sensorStartDate = SessionReconciler.rebase(
+                sessionStart: state.sensorStartDate,
+                from: state.transmitterStartDate,
+                to: activationDate
+            )
             state.transmitterStartDate = activationDate
         }
         connectionPhase = .connected
@@ -991,16 +997,17 @@ extension G6CGMManager: TransmitterSessionDelegate {
     }
 
     private func reconcileSession(with glucose: Glucose) {
-        let tolerance: TimeInterval = 15
-
         var events: [PersistedCgmEvent] = []
 
-        let previousTransmitterStart = state.transmitterStartDate
-        let previousSensorStart = state.sensorStartDate
-        let sessionStartDate = sessionStart(of: glucose, tolerance: tolerance)
+        let sessionStartDate = sessionStart(of: glucose, tolerance: SessionReconciler.tolerance)
+        let transition = SessionReconciler.transition(
+            previousTransmitterStart: state.transmitterStartDate,
+            previousSensorStart: state.sensorStartDate,
+            activation: glucose.activationDate,
+            sessionStart: sessionStartDate
+        )
 
-        if previousTransmitterStart == nil ||
-            abs(previousTransmitterStart!.timeIntervalSince(glucose.activationDate)) > tolerance {
+        if transition.transmitterStarted {
             events.append(PersistedCgmEvent(
                 date: glucose.activationDate,
                 type: .transmitterStart,
@@ -1009,18 +1016,15 @@ extension G6CGMManager: TransmitterSessionDelegate {
             ))
         }
 
-        if let sessionStart = sessionStartDate {
-            if previousSensorStart == nil ||
-                abs(previousSensorStart!.timeIntervalSince(sessionStart)) > tolerance {
-                events.append(PersistedCgmEvent(
-                    date: sessionStart,
-                    type: .sensorStart,
-                    deviceIdentifier: state.transmitterID,
-                    expectedLifetime: state.sensorLife,
-                    warmupPeriod: state.warmupPeriod
-                ))
-            }
-        } else if previousSensorStart != nil {
+        if let sessionStart = sessionStartDate, transition.sensorStarted {
+            events.append(PersistedCgmEvent(
+                date: sessionStart,
+                type: .sensorStart,
+                deviceIdentifier: state.transmitterID,
+                expectedLifetime: state.sensorLife,
+                warmupPeriod: state.warmupPeriod
+            ))
+        } else if transition.sensorEnded {
             // Transmitter reports no session: the sensor was stopped or expired.
             events.append(PersistedCgmEvent(
                 date: Date(),

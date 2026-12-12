@@ -369,7 +369,7 @@ class PassiveMessageHandlerTests: XCTestCase {
         }
     }
 
-    func testBackfillBeforeSessionStartIsRejected() {
+    func testBackfillEntirelyBeforeSessionStartIsDropped() {
         let handler = handler()
         // Session started after the backfill readings (5,439,415...5,440,614).
         let currentTime = TransmitterTimeRxMessage(data: timeFrame)!.currentTime
@@ -379,9 +379,31 @@ class PassiveMessageHandlerTests: XCTestCase {
         }
         let events = handler.handleControl(backfillAck, at: now)
 
-        guard case .error = events.first, events.count == 1 else {
-            return XCTFail("Expected error for pre-session backfill, got \(events)")
+        XCTAssertTrue(events.isEmpty, "Expected no events for pre-session backfill, got \(events)")
+    }
+
+    func testBackfillSpanningSessionStartKeepsSessionReadings() {
+        var buffer = GlucoseBackfillFrameBuffer(identifier: backfillFrames[0][1])
+        backfillFrames.forEach { buffer.append($0) }
+        let timestamps = buffer.glucose.map(\.timestamp)
+
+        let handler = handler()
+        // Sensor changed between readings 1 and 2; ack window covers both sessions.
+        let currentTime = timestamps.last! + 30
+        _ = handler.handleControl(timeFrame(currentTime: currentTime, sessionStart: timestamps[2]), at: now)
+        for frame in backfillFrames {
+            handler.handleBackfill(frame)
         }
+        let events = handler.handleControl(backfillAck, at: now)
+
+        guard case .backfill(let glucose) = events.first, events.count == 1 else {
+            return XCTFail("Expected backfill of session readings, got \(events)")
+        }
+        let activationDate = now.addingTimeInterval(-TimeInterval(currentTime))
+        XCTAssertEqual(
+            timestamps[2...].map { activationDate.addingTimeInterval(TimeInterval($0)) },
+            glucose.map(\.readDate)
+        )
     }
 
     private func syntheticBackfill(timestamps: [UInt32], ackStart: UInt32, ackEnd: UInt32) -> (ack: Data, frames: [Data]) {

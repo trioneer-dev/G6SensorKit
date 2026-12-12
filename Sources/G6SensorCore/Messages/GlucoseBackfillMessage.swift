@@ -91,6 +91,19 @@ struct GlucoseBackfillFrameBuffer {
         return frames.reduce(0, { $0 + $1.count })
     }
 
+    /// The leading whole frames that fit in `maxByteCount` bytes. Drops
+    /// frames past the acknowledged length; the CRC still checks the rest.
+    func prefix(maxByteCount: Int) -> GlucoseBackfillFrameBuffer {
+        var result = GlucoseBackfillFrameBuffer(identifier: identifier)
+        var total = 0
+        for frame in frames {
+            guard total + frame.count <= maxByteCount else { break }
+            result.frames.append(frame)
+            total += frame.count
+        }
+        return result
+    }
+
     var crc16: UInt16 {
         return frames.reduce(into: Data(), { $0.append($1) }).crc16
     }

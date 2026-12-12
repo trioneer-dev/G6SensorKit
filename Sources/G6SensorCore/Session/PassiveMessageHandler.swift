@@ -286,14 +286,26 @@ final class PassiveMessageHandler {
             return []
         }
 
-        if timeMessage.hasValidSensorSession,
-           let earliest = subMessages.first,
-           earliest.timestamp < timeMessage.sessionStartTime {
-            return [.error(.observationError(
-                "Backfill contains readings before session start (\(earliest.timestamp) < \(timeMessage.sessionStartTime))"))]
+        // A window spanning a sensor change holds the previous session's
+        // readings too. Passive mode can't ask again, so keep the rest.
+        let sessionMessages: [GlucoseSubMessage]
+        if timeMessage.hasValidSensorSession {
+            sessionMessages = subMessages.filter { $0.timestamp >= timeMessage.sessionStartTime }
+        } else {
+            sessionMessages = subMessages
         }
 
-        let glucose = subMessages.map {
+        let droppedPreSessionCount = subMessages.count - sessionMessages.count
+        if droppedPreSessionCount > 0 {
+            log.default("Dropped %d backfill reading(s) before session start (%{public}@)",
+                        droppedPreSessionCount, String(timeMessage.sessionStartTime))
+        }
+
+        guard !sessionMessages.isEmpty else {
+            return []
+        }
+
+        let glucose = sessionMessages.map {
             Glucose(transmitterID: transmitterID, status: ack.status, glucoseMessage: $0, timeMessage: timeMessage, activationDate: activationDate)
         }
 

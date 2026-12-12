@@ -599,23 +599,67 @@ class GlucoseBackfillMessageTests: XCTestCase {
         XCTAssertTrue(result.glucose.isEmpty)
     }
 
-    func testActiveBackfillRejectsFutureReadings() {
+    func testActiveBackfillDropsOnlyFutureReadings() throws {
         let buffer = buffer(from: Self.glucoseBackfill1)
         let ack = GlucoseBackfillRxMessage(data: Self.glucoseBackfill1.ack)!
-        let firstTimestamp = buffer.glucose.first!.timestamp
-        let currentTime = firstTimestamp
-        let timeMessage = TransmitterTimeRxMessage(status: 0, currentTime: currentTime, sessionStartTime: firstTimestamp - 3600)
+        let messages = buffer.glucose
+        // `now` sits 30 s after reading 2, so readings 3 and 4 (5 and 10 min
+        // later) are past the 60 s tolerance and reading 2 is within it.
+        let currentTime = messages[2].timestamp + 30
+        let timeMessage = TransmitterTimeRxMessage(status: 0, currentTime: currentTime, sessionStartTime: messages.first!.timestamp - 3600)
         let now = Date(timeIntervalSince1970: 1_700_000_000)
-        // Latest reading is 20 minutes ahead of `now`.
         let activationDate = now.addingTimeInterval(-TimeInterval(currentTime))
 
-        XCTAssertThrowsError(try TransmitterSession.decodeBackfill(
+        let result = try TransmitterSession.decodeBackfill(
             buffer: buffer,
             ack: ack,
             timeMessage: timeMessage,
             activationDate: activationDate,
             transmitterID: "80ABCD",
             now: now
-        ))
+        )
+
+        XCTAssertTrue(result.complete)
+        XCTAssertEqual(2, result.droppedFutureCount)
+        XCTAssertEqual(3, result.glucose.count)
+        XCTAssertEqual(
+            messages[...2].map { activationDate.addingTimeInterval(TimeInterval($0.timestamp)) },
+            result.glucose.map(\.readDate)
+        )
+    }
+
+    func testActiveBackfillIgnoresFramesPastAcknowledgedLength() throws {
+        var buffer = buffer(from: Self.glucoseBackfill1)
+        let currentTime = buffer.glucose.last!.timestamp + 30
+        // A fourth frame the 50-byte ack doesn't cover.
+        buffer.append(Data(hexadecimalString: "0400aaaaaaaaaaaaaaaaaaaa")!)
+        XCTAssertGreaterThan(buffer.count, 50)
+
+        let ack = GlucoseBackfillRxMessage(data: Self.glucoseBackfill1.ack)!
+        let timeMessage = TransmitterTimeRxMessage(status: 0, currentTime: currentTime, sessionStartTime: currentTime - 86_400)
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let activationDate = now.addingTimeInterval(-TimeInterval(currentTime))
+
+        let result = try TransmitterSession.decodeBackfill(
+            buffer: buffer,
+            ack: ack,
+            timeMessage: timeMessage,
+            activationDate: activationDate,
+            transmitterID: "80ABCD",
+            now: now
+        )
+
+        XCTAssertTrue(result.complete)
+        XCTAssertEqual(12, result.droppedExtraBytes)
+        XCTAssertEqual(5, result.glucose.count)
+    }
+
+    func testFrameBufferPrefixKeepsWholeFrames() {
+        let buffer = buffer(from: Self.glucoseBackfill1)
+
+        XCTAssertEqual(50, buffer.prefix(maxByteCount: 50).count)
+        XCTAssertEqual(40, buffer.prefix(maxByteCount: 49).count)
+        XCTAssertEqual(buffer.crc16, buffer.prefix(maxByteCount: 1000).crc16)
+        XCTAssertEqual(0, buffer.prefix(maxByteCount: 10).count)
     }
 }

@@ -8,8 +8,9 @@ Compared against `loopandlearn/CGMBLEKit` at `26ad721`.
 ## Short answer
 
 The CGMBLEKit BLE code was kept. The CoreBluetooth command/condition
-machinery is unmodified, the connection manager is a close port with two
-deviations, and no timers were added anywhere in the BLE path.
+machinery is nearly unchanged (three small targeted fixes in
+`PeripheralManager.swift`), the connection manager is a close port with three
+substantive deviations, and no timers were added anywhere in the BLE path.
 
 Nothing in the BLE layer comes from xDrip4iOS.
 
@@ -17,15 +18,24 @@ Nothing in the BLE layer comes from xDrip4iOS.
 
 | Ours | From | Changed |
 |---|---|---|
-| `Transport/PeripheralManager.swift` | `PeripheralManager.swift` | **0 lines of 471** — byte-identical |
-| `Transport/PeripheralManager+G5.swift` | `PeripheralManager+G5.swift` | +75 lines, **0 deletions** — purely additive |
+| `Transport/PeripheralManager.swift` | `PeripheralManager.swift` | +9 / −5 lines of 471 — three targeted fixes (see below) |
+| `Transport/PeripheralManager+G5.swift` | `PeripheralManager+G5.swift` | +70 lines, **0 deletions** — purely additive |
 | `Transport/TransmitterConnection.swift` | `BluetoothManager.swift` | mostly renames, 3 substantive deviations |
 | `Session/TransmitterSession.swift` | `Transmitter.swift` (active path) | heavily restructured — see below |
 | `Session/PassiveTransmitterSession.swift` | `Transmitter.swift` (passive path) | clean-room reimplementation — see below |
 
 `PeripheralManager.swift` is where the connection intricacies actually live —
-`runCommand`, the condition list, `commandLock`, the delegate callbacks. It
-was not touched.
+`runCommand`, the condition list, `commandLock`, the delegate callbacks. Only
+three small changes were made to it:
+
+1. **Service/characteristic discovery timeout raised from 2s to 10s** in
+   `applyConfiguration(discoveryTimeout:)`.
+2. **Explicit characteristic equality check in `.valueUpdate` matching** —
+   CGMBLEKit's `if case .valueUpdate(characteristic: characteristic, ...)`
+   shadowed the parameter instead of comparing `conditionCharacteristic == characteristic`.
+3. **Unclaimed notifications always reach the delegate** — `else` instead of
+   `else if commandConditions.isEmpty`, so unsolicited backfill frames arriving
+   while another control command is in flight are not dropped.
 
 ## Timers and delays
 
@@ -84,9 +94,7 @@ delegate callbacks, `didReceiveControlResponse` and
 machinery — an active session's own request/response traffic — still never
 reach these callbacks.
 
-Also: the configuration constant changed from `.dexcomG5` to `.dexcomG6`, and
-the authentication-response delegate callback was dropped because auth
-responses are now awaited inline (below).
+Also: the configuration constant changed from `.dexcomG5` to `.dexcomG6`.
 
 ## Timeouts
 
@@ -94,6 +102,7 @@ CGMBLEKit's per-command default is 2 seconds. We kept it everywhere except:
 
 | Operation | CGMBLEKit | Ours | Why |
 |---|---|---|---|
+| Service / characteristic discovery | 2s | **10s** | Avoids premature timeouts on slow discovery |
 | Auth exchange | 2s (default) | **10s** | See below |
 | Control notify while pairing | 15s | **60s** | The user has to tap Pair on the iOS prompt |
 | Backfill request | — | **30s** ack, **5s** frame top-up | No equivalent upstream; backfill is passive there |
@@ -164,17 +173,21 @@ the session.
 `PassiveTransmitterSession` + `PassiveMessageHandler` reimplement CGMBLEKit's
 passive path without its accumulated workarounds:
 
-- **Control is subscribed only after an observed authenticated, bonded
-  exchange**, as in CGMBLEKit (`dec4ff0`): its CCCD needs an encrypted link,
-  so subscribing earlier can start pairing or fail. Authentication and
-  backfill are subscribed at connect.
-- **No writes exist in scope at all** — no auth, bond, commands, active reads
-  or disconnect request. CGMBLEKit's passive path shares a class with the
-  active path, so writes were reachable from it.
+- **Control and backfill are subscribed only after an observed authenticated,
+  bonded exchange**, as in CGMBLEKit (`dec4ff0`): their CCCDs need an encrypted
+  link, so subscribing earlier can start pairing or fail. Only authentication
+  is subscribed at connect.
+- **One optional write, matching CGMBLEKit's passive mode** — no auth, bond,
+  commands, active glucose/time reads or disconnect request exist in scope. The
+  sole write is a one-time `TransmitterVersionTxMessage` (`0x4a`) after an
+  observed glucose frame while `needsVersionRead` is true (so Anubis 180-day
+  transmitters are detected, matching CGMBLEKit's `needsExpiryRead`).
 - Message handling is a pure type (`PassiveMessageHandler`, no CoreBluetooth)
   that turns observed frames into events, so the whole decode path —
-  time-frame caching, glucose dating, backfill frame reassembly and CRC
-  validation against the observed acknowledgement — is unit-tested.
+  time-frame caching, seeded/held first-glucose dating before a time frame,
+  backfill frame reassembly, full-length + CRC16 validation, and `startTime`/
+  `endTime` + monotonic timestamp window checks (rejecting the Dexcom app's
+  non-glucose telemetry streams) — is unit-tested.
 
 ## What came from xDrip4iOS
 

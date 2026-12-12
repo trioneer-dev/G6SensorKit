@@ -381,17 +381,26 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
 
                 // Requested before the remaining reads so the frames stream
                 // in behind them rather than stalling the connection.
-                var backfillAck: GlucoseBackfillRxMessage?
+                var backfill: (ack: GlucoseBackfillRxMessage, window: DateInterval)?
                 if let window = self.requestedBackfillWindow,
                    CalibrationState(rawValue: glucoseMessage.glucose.state).hasReliableGlucose {
-                    self.log.debug("Requesting backfill for %{public}@", String(describing: window))
-                    do {
-                        backfillAck = try self.requestBackfill(window: window, on: peripheral, activationDate: activationDate)
-                        if backfillAck == nil {
-                            self.requestedBackfillWindow = nil
+                    if Self.backfillRange(for: window, activationDate: activationDate) == nil {
+                        // Maps to no transmitter time (e.g. after a reset); asking again won't help.
+                        self.log.error("Backfill window %{public}@ is before activation; dropping it",
+                                       String(describing: window))
+                        self.clearBackfillWindow(window)
+                    } else {
+                        self.log.debug("Requesting backfill for %{public}@", String(describing: window))
+                        do {
+                            if let ack = try self.requestBackfill(window: window, on: peripheral, activationDate: activationDate) {
+                                backfill = (ack, window)
+                            } else {
+                                self.clearBackfillWindow(window)
+                            }
+                        } catch let error {
+                            // Transport failure: keep the window for the next cycle.
+                            self.log.error("Backfill request failed: %{public}@", String(describing: error))
                         }
-                    } catch let error {
-                        self.log.error("Backfill request failed: %{public}@", String(describing: error))
                     }
                 }
 
@@ -425,9 +434,11 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
                     self.delegate?.transmitterSession(self, didRead: glucose)
                 }
 
-                if let ack = backfillAck, let window = self.requestedBackfillWindow {
-                    self.finishBackfill(window: window) {
-                        try self.drainBackfill(ack: ack, timeMessage: timeMessage, activationDate: activationDate)
+                // Uses the window that was requested, even if the property
+                // changed since, so acknowledged frames are always drained.
+                if let backfill = backfill {
+                    self.finishBackfill(window: backfill.window) {
+                        try self.drainBackfill(ack: backfill.ack, timeMessage: timeMessage, activationDate: activationDate)
                     }
                 }
             } catch let error {
@@ -532,13 +543,22 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
     ///
     /// Returns nil when the transmitter reports nothing stored for the window,
     /// which is an empty result rather than a failure.
-    private func requestBackfill(window: DateInterval, on peripheral: PeripheralManager, activationDate: Date) throws -> GlucoseBackfillRxMessage? {
-        // Pad the window by ±5 minutes so boundary readings aren't lost.
+    /// The window in transmitter time, padded by ±5 minutes so boundary
+    /// readings aren't lost. Nil when it maps to no time after activation.
+    static func backfillRange(for window: DateInterval, activationDate: Date) -> (start: UInt32, end: UInt32)? {
         let padding = TimeInterval(minutes: 5)
-        let startTime = UInt32(max(0, window.start.addingTimeInterval(-padding).timeIntervalSince(activationDate)))
-        let endTime = UInt32(max(0, window.end.addingTimeInterval(padding).timeIntervalSince(activationDate)))
+        let start = window.start.addingTimeInterval(-padding).timeIntervalSince(activationDate)
+        let end = window.end.addingTimeInterval(padding).timeIntervalSince(activationDate)
+        guard end > 0, end <= TimeInterval(UInt32.max) else {
+            return nil
+        }
+        let startTime = UInt32(max(0, start))
+        let endTime = UInt32(end)
+        return endTime > startTime ? (startTime, endTime) : nil
+    }
 
-        guard endTime > startTime else {
+    private func requestBackfill(window: DateInterval, on peripheral: PeripheralManager, activationDate: Date) throws -> GlucoseBackfillRxMessage? {
+        guard let (startTime, endTime) = Self.backfillRange(for: window, activationDate: activationDate) else {
             throw TransmitterError.controlError("Invalid backfill window \(window)")
         }
 
@@ -638,14 +658,17 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
 
     /// Runs `drain` and decides whether `window` is requested again. Only an
     /// incomplete transfer is retried; invalid data is final for the window.
-    private func finishBackfill(window: DateInterval, drain: () throws -> Bool) {
-        let clearWindow = {
-            self.lockedIncompleteBackfill.value = nil
-            self.lockedBackfillWindow.mutate { current in
-                // The manager may have queued a different gap meanwhile.
-                if current?.start == window.start { current = nil }
-            }
+    /// Clears `window` and its retry count, unless the manager has queued a
+    /// different gap meanwhile.
+    private func clearBackfillWindow(_ window: DateInterval) {
+        lockedIncompleteBackfill.value = nil
+        lockedBackfillWindow.mutate { current in
+            if current?.start == window.start { current = nil }
         }
+    }
+
+    private func finishBackfill(window: DateInterval, drain: () throws -> Bool) {
+        let clearWindow = { self.clearBackfillWindow(window) }
 
         do {
             if try drain() {

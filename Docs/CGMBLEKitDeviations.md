@@ -166,7 +166,8 @@ path is a separate class (below).
 
 Backfill is a request in the active session. In CGMBLEKit backfill arrives as
 notifications and there is no request function, because the Dexcom app drives
-the session. Invalid data (CRC or window mismatch) clears the request; an
+the session. Invalid data (CRC or window mismatch), or a window that maps to no time after
+activation, clears the request; an
 incomplete transfer is retried up to 3 times. Readings before the session
 start, future-dated readings and bytes past the acknowledged length are
 dropped individually rather than rejecting the batch.
@@ -191,7 +192,7 @@ passive path without its accumulated workarounds:
   backfill frame reassembly, full-length + CRC16 validation, and `startTime`/
   `endTime` + monotonic timestamp window checks (rejecting the Dexcom app's
   non-glucose telemetry streams), and dropping readings from before the
-  current session start — is unit-tested.
+  current session start or more than 60 s in the future — is unit-tested.
 
 ## What came from xDrip4iOS
 

@@ -354,7 +354,7 @@ class PassiveMessageHandlerTests: XCTestCase {
         XCTAssertTrue(handler.handleControl(ack, at: now).isEmpty)
     }
 
-    func testFutureDatedBackfillIsRejected() {
+    func testFutureDatedBackfillIsDropped() {
         let handler = handler()
         // Time frame puts currentTime at 5,000,000, while backfillAck has
         // readings at 5,439,415...5,440,614 (~5 days in the future).
@@ -364,9 +364,31 @@ class PassiveMessageHandlerTests: XCTestCase {
         }
         let events = handler.handleControl(backfillAck, at: now)
 
-        guard case .error = events.first, events.count == 1 else {
-            return XCTFail("Expected error for future-dated backfill, got \(events)")
+        XCTAssertTrue(events.isEmpty, "Expected no events for future-dated backfill, got \(events)")
+    }
+
+    func testBackfillDropsOnlyFutureReadings() {
+        var buffer = GlucoseBackfillFrameBuffer(identifier: backfillFrames[0][1])
+        backfillFrames.forEach { buffer.append($0) }
+        let timestamps = buffer.glucose.map(\.timestamp)
+
+        let handler = handler()
+        // `now` is 30 s after reading 2, so readings 3 and 4 are too far ahead.
+        let currentTime = timestamps[2] + 30
+        _ = handler.handleControl(timeFrame(currentTime: currentTime, sessionStart: 100), at: now)
+        for frame in backfillFrames {
+            handler.handleBackfill(frame)
         }
+        let events = handler.handleControl(backfillAck, at: now)
+
+        guard case .backfill(let glucose) = events.first, events.count == 1 else {
+            return XCTFail("Expected backfill of current readings, got \(events)")
+        }
+        let activationDate = now.addingTimeInterval(-TimeInterval(currentTime))
+        XCTAssertEqual(
+            timestamps[...2].map { activationDate.addingTimeInterval(TimeInterval($0)) },
+            glucose.map(\.readDate)
+        )
     }
 
     func testBackfillEntirelyBeforeSessionStartIsDropped() {

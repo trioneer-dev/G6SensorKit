@@ -309,12 +309,14 @@ final class PassiveMessageHandler {
             Glucose(transmitterID: transmitterID, status: ack.status, glucoseMessage: $0, timeMessage: timeMessage, activationDate: activationDate)
         }
 
+        // The exact window check above already rejects telemetry, so a
+        // future-dated entry here is a clock issue: drop it, keep the rest.
         let maxReadDate = date.addingTimeInterval(Self.seededReadingMaxAhead)
-        guard glucose.allSatisfy({ $0.readDate <= maxReadDate }) else {
-            return [.error(.observationError(
-                "Backfill contains future-dated readings (latest \(glucose.last!.readDate) vs \(date))"))]
+        let current = glucose.filter { $0.readDate <= maxReadDate }
+        if current.count < glucose.count {
+            log.default("Dropped %d future-dated backfill reading(s)", glucose.count - current.count)
         }
 
-        return [.backfill(glucose)]
+        return current.isEmpty ? [] : [.backfill(current)]
     }
 }

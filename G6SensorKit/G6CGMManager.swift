@@ -964,7 +964,11 @@ extension G6CGMManager: TransmitterSessionDelegate {
     }
 
     public func transmitterSession(_ session: any TransmitterSessioning, didReadUnknownData data: Data) {
-        log.error("Unknown data received (%d bytes)", data.count)
+        if let opcode = data.first {
+            log.error("Unknown data received (opcode 0x%{public}@, %d bytes)", String(format: "%02x", opcode), data.count)
+        } else {
+            log.error("Unknown data received (0 bytes)")
+        }
     }
 
     public func transmitterSession(_ session: any TransmitterSessioning, didUpdatePeripheralIdentifier identifier: UUID?) {

@@ -600,13 +600,27 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
             return
         }
 
-        guard subMessages.matchesBackfillWindow(ack, complete: complete) else {
+        guard subMessages.matchesBackfillWindow(ack, requireExactEndpoints: false) else {
             throw TransmitterError.observationError(
                 "Backfill time interval not reflected in glucose: \(ack.startTime)-\(ack.endTime), buffer: \(subMessages.first!.timestamp)-\(subMessages.last!.timestamp)")
         }
 
+        if timeMessage.hasValidSensorSession,
+           let earliest = subMessages.first,
+           earliest.timestamp < timeMessage.sessionStartTime {
+            throw TransmitterError.observationError(
+                "Backfill contains readings before session start (\(earliest.timestamp) < \(timeMessage.sessionStartTime))")
+        }
+
         let glucose = subMessages.map {
             Glucose(transmitterID: id.id, status: ack.status, glucoseMessage: $0, timeMessage: timeMessage, activationDate: activationDate)
+        }
+
+        let now = Date()
+        let maxReadDate = now.addingTimeInterval(PassiveMessageHandler.seededReadingMaxAhead)
+        guard glucose.allSatisfy({ $0.readDate <= maxReadDate }) else {
+            throw TransmitterError.observationError(
+                "Backfill contains future-dated readings (latest \(glucose.last!.readDate) vs \(now))")
         }
 
         log.default("Backfill delivered %{public}@ readings", String(glucose.count))

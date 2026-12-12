@@ -278,12 +278,19 @@ final class PassiveMessageHandler {
         // streams over the backfill characteristic using the same 0x50/0x51
         // opcode. Those streams have valid lengths and CRCs, but their decoded
         // timestamps do not match the ack window.
-        guard subMessages.matchesBackfillWindow(ack, complete: true) else {
+        guard subMessages.matchesBackfillWindow(ack, requireExactEndpoints: true) else {
             log.default("Ignoring non-glucose backfill stream (ack %{public}@-%{public}@, buffer %{public}@-%{public}@, %d bytes)",
                         String(ack.startTime), String(ack.endTime),
                         String(subMessages.first!.timestamp), String(subMessages.last!.timestamp),
                         buffer.count)
             return []
+        }
+
+        if timeMessage.hasValidSensorSession,
+           let earliest = subMessages.first,
+           earliest.timestamp < timeMessage.sessionStartTime {
+            return [.error(.observationError(
+                "Backfill contains readings before session start (\(earliest.timestamp) < \(timeMessage.sessionStartTime))"))]
         }
 
         let glucose = subMessages.map {

@@ -122,25 +122,27 @@ struct GlucoseBackfillFrameBuffer {
 }
 
 extension Array where Element == GlucoseSubMessage {
-    /// Whether decoded backfill entries match the acknowledgement's time
+    /// Whether decoded backfill entries fall within the acknowledgement's time
     /// window in non-decreasing timestamp order.
     ///
-    /// The Dexcom app also fetches encrypted/non-glucose telemetry over the
-    /// same backfill characteristic and `0x50`/`0x51` opcode; those streams
-    /// carry valid byte lengths and CRCs, so matching `ack.startTime` (and
-    /// `ack.endTime` when complete) is what distinguishes real glucose data.
-    func matchesBackfillWindow(_ ack: GlucoseBackfillRxMessage, complete: Bool) -> Bool {
+    /// Passive mode sets `requireExactEndpoints` to `true`: the Dexcom app also
+    /// fetches encrypted/non-glucose telemetry over the same `0x50`/`0x51`
+    /// opcode with valid lengths and CRCs, and exact `startTime`/`endTime`
+    /// matching distinguishes real glucose backfill from opaque streams.
+    /// Active mode requests a ±5 min padded window that may be echoed back
+    /// unaligned to reading timestamps, so it sets `requireExactEndpoints` to
+    /// `false` and checks that every entry stays monotonically inside the window.
+    func matchesBackfillWindow(_ ack: GlucoseBackfillRxMessage, requireExactEndpoints: Bool) -> Bool {
         guard let first = first, let last = last else {
             return false
         }
         guard ack.startTime <= ack.endTime else {
             return false
         }
-        guard first.timestamp == ack.startTime else {
-            return false
-        }
-        if complete, last.timestamp != ack.endTime {
-            return false
+        if requireExactEndpoints {
+            guard first.timestamp == ack.startTime, last.timestamp == ack.endTime else {
+                return false
+            }
         }
 
         var previous = ack.startTime

@@ -225,7 +225,8 @@ class PassiveMessageHandlerTests: XCTestCase {
 
     private func primedHandler() -> PassiveMessageHandler {
         let handler = handler()
-        handler.handleControl(timeFrame, at: now)
+        let currentTime = TransmitterTimeRxMessage(data: timeFrame)!.currentTime
+        _ = handler.handleControl(timeFrame(currentTime: currentTime, sessionStart: 100), at: now)
         return handler
     }
 
@@ -365,6 +366,90 @@ class PassiveMessageHandlerTests: XCTestCase {
 
         guard case .error = events.first, events.count == 1 else {
             return XCTFail("Expected error for future-dated backfill, got \(events)")
+        }
+    }
+
+    func testBackfillBeforeSessionStartIsRejected() {
+        let handler = handler()
+        // Session started after the backfill readings (5,439,415...5,440,614).
+        let currentTime = TransmitterTimeRxMessage(data: timeFrame)!.currentTime
+        _ = handler.handleControl(timeFrame(currentTime: currentTime, sessionStart: 6_000_000), at: now)
+        for frame in backfillFrames {
+            handler.handleBackfill(frame)
+        }
+        let events = handler.handleControl(backfillAck, at: now)
+
+        guard case .error = events.first, events.count == 1 else {
+            return XCTFail("Expected error for pre-session backfill, got \(events)")
+        }
+    }
+
+    private func syntheticBackfill(timestamps: [UInt32], ackStart: UInt32, ackEnd: UInt32) -> (ack: Data, frames: [Data]) {
+        var payload = Data([0xbc, 0x46, 0x00, 0x00])
+        for ts in timestamps {
+            payload.append(ts)
+            payload.append(UInt16(0x8190)) // 400 mg/dL, display-only bit set
+            payload.append(contentsOf: [0x06, 0xec]) // state OK, DoubleDown
+        }
+        var frames: [Data] = []
+        var offset = 0
+        var index: UInt8 = 1
+        while offset < payload.count {
+            let end = min(offset + 18, payload.count)
+            frames.append(Data([index, 0xc0]) + payload[offset..<end])
+            offset = end
+            index += 1
+        }
+        let combined = frames.reduce(into: Data()) { $0.append($1) }
+        var ack = Data([0x51, 0x00, 0x01, 0x03])
+        ack.append(ackStart)
+        ack.append(ackEnd)
+        ack.append(UInt32(combined.count))
+        ack.append(combined.crc16)
+        return (ack.appendingCRC(), frames)
+    }
+
+    func testDec11FutureAndPreSessionBackfillRegression() {
+        // Exact dates from the 11 Dec 2026 passive-mode field incident log:
+        // activation 2026-09-23T12:50:16Z, sensor start 2026-12-09T22:03:47Z,
+        // observed at 2026-12-11T13:36:44Z. Four display-only 400 mg/dL readings
+        // leaked from a non-glucose backfill: 2077-12-03, 2156-10-24, 2116-08-18,
+        // and 2026-12-04 (5 days before the active sensor started).
+        let iso = ISO8601DateFormatter()
+        let activation = iso.date(from: "2026-09-23T12:50:16Z")!
+        let sessionStart = iso.date(from: "2026-12-09T22:03:47Z")!
+        let observedAt = iso.date(from: "2026-12-11T13:36:44Z")!
+        let leakedDates = [
+            "2077-12-03T06:05:45Z",
+            "2156-10-24T17:43:13Z",
+            "2116-08-18T17:38:28Z",
+            "2026-12-04T23:52:01Z",
+        ].map { UInt32(iso.date(from: $0)!.timeIntervalSince(activation)) }
+
+        let currentTime = UInt32(observedAt.timeIntervalSince(activation))
+        let sessionStartOffset = UInt32(sessionStart.timeIntervalSince(activation))
+
+        // 1. All four leaked readings together under a realistic ack window.
+        let handler1 = handler()
+        _ = handler1.handleControl(timeFrame(currentTime: currentTime, sessionStart: sessionStartOffset), at: observedAt)
+        let batch = syntheticBackfill(timestamps: leakedDates, ackStart: currentTime - 3600, ackEnd: currentTime)
+        for frame in batch.frames {
+            handler1.handleBackfill(frame)
+        }
+        XCTAssertTrue(handler1.handleControl(batch.ack, at: observedAt).isEmpty)
+
+        // 2. Even individually with exact matching ack endpoints, every one of
+        //    the four dates is rejected (future-dated or pre-session-start).
+        for ts in leakedDates {
+            let h = handler()
+            _ = h.handleControl(timeFrame(currentTime: currentTime, sessionStart: sessionStartOffset), at: observedAt)
+            let single = syntheticBackfill(timestamps: [ts], ackStart: ts, ackEnd: ts)
+            for frame in single.frames {
+                h.handleBackfill(frame)
+            }
+            let events = h.handleControl(single.ack, at: observedAt)
+            XCTAssertFalse(events.contains { if case .backfill = $0 { return true }; return false },
+                           "Leaked timestamp \(ts) should never emit .backfill")
         }
     }
 

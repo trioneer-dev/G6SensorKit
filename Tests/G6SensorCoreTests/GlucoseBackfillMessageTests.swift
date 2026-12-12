@@ -328,9 +328,34 @@ class GlucoseBackfillMessageTests: XCTestCase {
         XCTAssertEqual(message.endTime, messages.last!.timestamp)
 
         XCTAssertTrue(messages.first!.timestamp <= messages.last!.timestamp)
-        XCTAssertTrue(messages.matchesBackfillWindow(message, complete: true))
-        XCTAssertTrue(Array(messages.dropLast()).matchesBackfillWindow(message, complete: false))
-        XCTAssertFalse(Array(messages.dropLast()).matchesBackfillWindow(message, complete: true))
+        XCTAssertTrue(messages.matchesBackfillWindow(message, requireExactEndpoints: true))
+        XCTAssertTrue(Array(messages.dropLast()).matchesBackfillWindow(message, requireExactEndpoints: false))
+        XCTAssertFalse(Array(messages.dropLast()).matchesBackfillWindow(message, requireExactEndpoints: true))
+    }
+
+    func testPaddedActiveWindowMatching() {
+        let messages = buffer(from: Self.glucoseBackfill1).glucose
+        // Simulate an active-mode ±5 min padded window echoed back in the ack
+        // (startTime 300 s before first reading, endTime 300 s after last).
+        var paddedAckData = Data([0x51, 0x00, 0x01, 0x00])
+        paddedAckData.append(messages.first!.timestamp - 300)
+        paddedAckData.append(messages.last!.timestamp + 300)
+        paddedAckData.append(UInt32(50))
+        paddedAckData.append(UInt16(0xcbe6))
+        let paddedAck = GlucoseBackfillRxMessage(data: paddedAckData.appendingCRC())!
+
+        XCTAssertTrue(messages.matchesBackfillWindow(paddedAck, requireExactEndpoints: false))
+        XCTAssertFalse(messages.matchesBackfillWindow(paddedAck, requireExactEndpoints: true))
+
+        // Reading outside the padded window must still fail.
+        var narrowAckData = Data([0x51, 0x00, 0x01, 0x00])
+        narrowAckData.append(messages.first!.timestamp + 60)
+        narrowAckData.append(messages.last!.timestamp + 300)
+        narrowAckData.append(UInt32(50))
+        narrowAckData.append(UInt16(0xcbe6))
+        let narrowAck = GlucoseBackfillRxMessage(data: narrowAckData.appendingCRC())!
+
+        XCTAssertFalse(messages.matchesBackfillWindow(narrowAck, requireExactEndpoints: false))
     }
 
     func testGlucoseBackfill2() {
@@ -451,8 +476,8 @@ class GlucoseBackfillMessageTests: XCTestCase {
 
         XCTAssertNotEqual(response.startTime, messages.first!.timestamp)
         XCTAssertNotEqual(response.endTime, messages.last!.timestamp)
-        XCTAssertFalse(messages.matchesBackfillWindow(response, complete: true))
-        XCTAssertFalse(messages.matchesBackfillWindow(response, complete: false))
+        XCTAssertFalse(messages.matchesBackfillWindow(response, requireExactEndpoints: true))
+        XCTAssertFalse(messages.matchesBackfillWindow(response, requireExactEndpoints: false))
 
         XCTAssertEqual(191, messages.count)
     }
@@ -480,8 +505,8 @@ class GlucoseBackfillMessageTests: XCTestCase {
         XCTAssertNotEqual(response.startTime, messages.first!.timestamp)
         XCTAssertNotEqual(response.endTime, messages.last!.timestamp)
         XCTAssertFalse(messages.first!.timestamp <= messages.last!.timestamp)
-        XCTAssertFalse(messages.matchesBackfillWindow(response, complete: true))
-        XCTAssertFalse(messages.matchesBackfillWindow(response, complete: false))
+        XCTAssertFalse(messages.matchesBackfillWindow(response, requireExactEndpoints: true))
+        XCTAssertFalse(messages.matchesBackfillWindow(response, requireExactEndpoints: false))
 
         XCTAssertEqual(17, messages.count)
     }
@@ -507,8 +532,8 @@ class GlucoseBackfillMessageTests: XCTestCase {
         XCTAssertNotEqual(response.startTime, messages.first!.timestamp)
         XCTAssertNotEqual(response.endTime, messages.last!.timestamp)
         XCTAssertFalse(messages.first!.timestamp <= messages.last!.timestamp)
-        XCTAssertFalse(messages.matchesBackfillWindow(response, complete: true))
-        XCTAssertFalse(messages.matchesBackfillWindow(response, complete: false))
+        XCTAssertFalse(messages.matchesBackfillWindow(response, requireExactEndpoints: true))
+        XCTAssertFalse(messages.matchesBackfillWindow(response, requireExactEndpoints: false))
 
         XCTAssertEqual(191, messages.count)
     }

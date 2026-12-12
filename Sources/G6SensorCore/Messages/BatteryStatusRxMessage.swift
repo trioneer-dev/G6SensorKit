@@ -12,6 +12,10 @@
 import Foundation
 
 public struct BatteryStatusRxMessage: TransmitterRxMessage {
+    /// Floor in hundredths of a volt (180 = 1.80 V, near the BLE SoC brown-out).
+    /// Lower values (such as 0 mV on wake-up) are unmeasured, not a dead battery.
+    public static let minimumPlausibleVoltage: UInt16 = 180
+
     public let status: UInt8
 
     /// Battery A voltage in hundredths of a volt (e.g. 316 = 3.16 V)
@@ -28,6 +32,12 @@ public struct BatteryStatusRxMessage: TransmitterRxMessage {
 
     /// Temperature in °C; nil when the firmware doesn't report it
     public let temperature: Int?
+
+    /// Whether both reported voltages are physically plausible for a
+    /// transmitter that just answered a BLE request.
+    public var hasPlausibleVoltage: Bool {
+        return voltageA >= Self.minimumPlausibleVoltage && voltageB >= Self.minimumPlausibleVoltage
+    }
 
     public init?(data: Data) {
         guard data.count >= 10,

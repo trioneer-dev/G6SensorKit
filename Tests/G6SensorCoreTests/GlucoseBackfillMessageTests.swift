@@ -537,4 +537,85 @@ class GlucoseBackfillMessageTests: XCTestCase {
 
         XCTAssertEqual(191, messages.count)
     }
+
+    func testActiveBackfillDropsPreSessionReadingsAndDeliversRest() throws {
+        let buffer = buffer(from: Self.glucoseBackfill1)
+        let messages = buffer.glucose
+        // Simulate a sensor change mid-window: readings 0 and 1 belong to the
+        // previous sensor, readings 2..4 belong to the current session, and the
+        // ack echoes the ±5 min padded active request window.
+        var paddedAckData = Data([0x51, 0x00, 0x01, 0x00])
+        paddedAckData.append(messages.first!.timestamp - 300)
+        paddedAckData.append(messages.last!.timestamp + 300)
+        paddedAckData.append(UInt32(buffer.count))
+        paddedAckData.append(buffer.crc16)
+        let ack = GlucoseBackfillRxMessage(data: paddedAckData.appendingCRC())!
+
+        let currentTime = messages.last!.timestamp + 30
+        let sessionStartTime = messages[2].timestamp
+        let timeMessage = TransmitterTimeRxMessage(status: 0, currentTime: currentTime, sessionStartTime: sessionStartTime)
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let activationDate = now.addingTimeInterval(-TimeInterval(currentTime))
+
+        let result = try TransmitterSession.decodeBackfill(
+            buffer: buffer,
+            ack: ack,
+            timeMessage: timeMessage,
+            activationDate: activationDate,
+            transmitterID: "80ABCD",
+            now: now
+        )
+
+        XCTAssertTrue(result.complete)
+        XCTAssertEqual(2, result.droppedPreSessionCount)
+        XCTAssertEqual(3, result.glucose.count)
+        XCTAssertEqual(
+            messages[2...].map { activationDate.addingTimeInterval(TimeInterval($0.timestamp)) },
+            result.glucose.map(\.readDate)
+        )
+    }
+
+    func testActiveBackfillDropsAllReadingsWhenAllPredateSession() throws {
+        let buffer = buffer(from: Self.glucoseBackfill1)
+        let ack = GlucoseBackfillRxMessage(data: Self.glucoseBackfill1.ack)!
+        let lastTimestamp = buffer.glucose.last!.timestamp
+        let currentTime = lastTimestamp + 600
+        let sessionStartTime = lastTimestamp + 1
+        let timeMessage = TransmitterTimeRxMessage(status: 0, currentTime: currentTime, sessionStartTime: sessionStartTime)
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let activationDate = now.addingTimeInterval(-TimeInterval(currentTime))
+
+        let result = try TransmitterSession.decodeBackfill(
+            buffer: buffer,
+            ack: ack,
+            timeMessage: timeMessage,
+            activationDate: activationDate,
+            transmitterID: "80ABCD",
+            now: now
+        )
+
+        XCTAssertTrue(result.complete)
+        XCTAssertEqual(5, result.droppedPreSessionCount)
+        XCTAssertTrue(result.glucose.isEmpty)
+    }
+
+    func testActiveBackfillRejectsFutureReadings() {
+        let buffer = buffer(from: Self.glucoseBackfill1)
+        let ack = GlucoseBackfillRxMessage(data: Self.glucoseBackfill1.ack)!
+        let firstTimestamp = buffer.glucose.first!.timestamp
+        let currentTime = firstTimestamp
+        let timeMessage = TransmitterTimeRxMessage(status: 0, currentTime: currentTime, sessionStartTime: firstTimestamp - 3600)
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        // Latest reading is 20 minutes ahead of `now`.
+        let activationDate = now.addingTimeInterval(-TimeInterval(currentTime))
+
+        XCTAssertThrowsError(try TransmitterSession.decodeBackfill(
+            buffer: buffer,
+            ack: ack,
+            timeMessage: timeMessage,
+            activationDate: activationDate,
+            transmitterID: "80ABCD",
+            now: now
+        ))
+    }
 }

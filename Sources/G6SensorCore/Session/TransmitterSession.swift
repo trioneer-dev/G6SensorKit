@@ -385,6 +385,9 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
                     self.log.debug("Requesting backfill for %{public}@", String(describing: window))
                     do {
                         backfillAck = try self.requestBackfill(window: window, on: peripheral, activationDate: activationDate)
+                        if backfillAck == nil {
+                            self.requestedBackfillWindow = nil
+                        }
                     } catch let error {
                         self.log.error("Backfill request failed: %{public}@", String(describing: error))
                     }
@@ -563,6 +566,69 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
         return ack
     }
 
+    /// Validates and decodes an active-mode backfill buffer.
+    ///
+    /// Active backfill requests are built from the last reading's timestamp
+    /// (which may predate a sensor change) and padded by ±5 minutes, so readings
+    /// from a previous session are filtered out rather than rejecting the batch.
+    static func decodeBackfill(
+        buffer: GlucoseBackfillFrameBuffer,
+        ack: GlucoseBackfillRxMessage,
+        timeMessage: TransmitterTimeRxMessage,
+        activationDate: Date,
+        transmitterID: String,
+        now: Date = Date()
+    ) throws -> (glucose: [Glucose], complete: Bool, droppedPreSessionCount: Int) {
+        guard buffer.count > 0 else {
+            throw TransmitterError.observationError(
+                "Backfill acknowledged \(ack.bufferLength) bytes but no frames arrived")
+        }
+
+        guard buffer.count <= Int(ack.bufferLength) else {
+            throw TransmitterError.observationError(
+                "Backfill expected \(ack.bufferLength) bytes, but received \(buffer.count)")
+        }
+
+        let complete = buffer.count == Int(ack.bufferLength)
+
+        if complete {
+            guard ack.bufferCRC == buffer.crc16 else {
+                throw TransmitterError.observationError(
+                    "Backfill expected CRC \(String(format: "%04x", ack.bufferCRC)), but was \(String(format: "%04x", buffer.crc16))")
+            }
+        }
+
+        let subMessages = buffer.glucose
+        guard !subMessages.isEmpty else {
+            return ([], complete, 0)
+        }
+
+        guard subMessages.matchesBackfillWindow(ack, requireExactEndpoints: false) else {
+            throw TransmitterError.observationError(
+                "Backfill time interval not reflected in glucose: \(ack.startTime)-\(ack.endTime), buffer: \(subMessages.first!.timestamp)-\(subMessages.last!.timestamp)")
+        }
+
+        let sessionMessages: [GlucoseSubMessage]
+        if timeMessage.hasValidSensorSession {
+            sessionMessages = subMessages.filter { $0.timestamp >= timeMessage.sessionStartTime }
+        } else {
+            sessionMessages = subMessages
+        }
+        let droppedPreSessionCount = subMessages.count - sessionMessages.count
+
+        let glucose = sessionMessages.map {
+            Glucose(transmitterID: transmitterID, status: ack.status, glucoseMessage: $0, timeMessage: timeMessage, activationDate: activationDate)
+        }
+
+        let maxReadDate = now.addingTimeInterval(PassiveMessageHandler.seededReadingMaxAhead)
+        if let latest = glucose.last, !glucose.allSatisfy({ $0.readDate <= maxReadDate }) {
+            throw TransmitterError.observationError(
+                "Backfill contains future-dated readings (latest \(latest.readDate) vs \(now))")
+        }
+
+        return (glucose, complete, droppedPreSessionCount)
+    }
+
     /// Decodes what arrived and delivers it. `append` rejects out-of-sequence
     /// frames, so a short buffer is a prefix rather than one with holes, and a
     /// partial recovery is delivered instead of discarded.
@@ -578,60 +644,36 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
                 "Backfill acknowledged \(ack.bufferLength) bytes but no frames arrived")
         }
 
-        guard buffer.count <= Int(ack.bufferLength) else {
-            throw TransmitterError.observationError(
-                "Backfill expected \(ack.bufferLength) bytes, but received \(buffer.count)")
-        }
+        let result = try Self.decodeBackfill(
+            buffer: buffer,
+            ack: ack,
+            timeMessage: timeMessage,
+            activationDate: activationDate,
+            transmitterID: id.id
+        )
 
-        let complete = buffer.count == Int(ack.bufferLength)
-
-        if complete {
-            guard ack.bufferCRC == buffer.crc16 else {
-                throw TransmitterError.observationError("Backfill expected CRC \(String(format: "%04x", ack.bufferCRC)), but was \(String(format: "%04x", buffer.crc16))")
-            }
-        } else {
+        if !result.complete {
             // CRC covers the whole buffer, so it cannot check a prefix.
             log.default("Backfill incomplete: %{public}@ of %{public}@ bytes; delivering what arrived",
                         String(buffer.count), String(ack.bufferLength))
         }
 
-        let subMessages = buffer.glucose
-        guard !subMessages.isEmpty else {
-            return
+        if result.droppedPreSessionCount > 0 {
+            log.default("Dropped %{public}@ backfill reading(s) before session start (%{public}@)",
+                        String(result.droppedPreSessionCount), String(timeMessage.sessionStartTime))
         }
 
-        guard subMessages.matchesBackfillWindow(ack, requireExactEndpoints: false) else {
+        if !result.glucose.isEmpty {
+            log.default("Backfill delivered %{public}@ readings", String(result.glucose.count))
+
+            delegateQueue.async {
+                self.delegate?.transmitterSession(self, didReadBackfill: result.glucose)
+            }
+        }
+
+        guard result.complete else {
             throw TransmitterError.observationError(
-                "Backfill time interval not reflected in glucose: \(ack.startTime)-\(ack.endTime), buffer: \(subMessages.first!.timestamp)-\(subMessages.last!.timestamp)")
-        }
-
-        if timeMessage.hasValidSensorSession,
-           let earliest = subMessages.first,
-           earliest.timestamp < timeMessage.sessionStartTime {
-            throw TransmitterError.observationError(
-                "Backfill contains readings before session start (\(earliest.timestamp) < \(timeMessage.sessionStartTime))")
-        }
-
-        let glucose = subMessages.map {
-            Glucose(transmitterID: id.id, status: ack.status, glucoseMessage: $0, timeMessage: timeMessage, activationDate: activationDate)
-        }
-
-        let now = Date()
-        let maxReadDate = now.addingTimeInterval(PassiveMessageHandler.seededReadingMaxAhead)
-        guard glucose.allSatisfy({ $0.readDate <= maxReadDate }) else {
-            throw TransmitterError.observationError(
-                "Backfill contains future-dated readings (latest \(glucose.last!.readDate) vs \(now))")
-        }
-
-        log.default("Backfill delivered %{public}@ readings", String(glucose.count))
-
-        delegateQueue.async {
-            self.delegate?.transmitterSession(self, didReadBackfill: glucose)
-        }
-
-        guard complete else {
-            throw TransmitterError.observationError(
-                "Backfill delivered \(glucose.count) readings but was incomplete; will retry the remainder")
+                "Backfill delivered \(result.glucose.count) readings but was incomplete; will retry the remainder")
         }
     }
 }

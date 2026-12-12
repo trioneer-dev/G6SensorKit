@@ -772,7 +772,7 @@ public final class G6CGMManager: CGMManager {
                 }
             }
 
-            if let last = state.battery?.date, Date().timeIntervalSince(last) < Self.batteryReadInterval {
+            if let last = state.battery, last.hasPlausibleVoltage, Date().timeIntervalSince(last.date) < Self.batteryReadInterval {
                 // Battery was read recently.
             } else {
                 session.shouldReadBattery = true
@@ -949,6 +949,11 @@ extension G6CGMManager: TransmitterSessionDelegate {
     }
 
     public func transmitterSession(_ session: any TransmitterSessioning, didReadBattery message: BatteryStatusRxMessage) {
+        guard message.hasPlausibleVoltage else {
+            log.default("Ignoring implausible battery read: A %d, B %d, resist %d", Int(message.voltageA), Int(message.voltageB), Int(message.resist))
+            return
+        }
+
         log.default("Battery: A %d, B %d, resist %d", Int(message.voltageA), Int(message.voltageB), Int(message.resist))
 
         mutateState { state in

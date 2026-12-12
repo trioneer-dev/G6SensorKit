@@ -662,4 +662,32 @@ class GlucoseBackfillMessageTests: XCTestCase {
         XCTAssertEqual(buffer.crc16, buffer.prefix(maxByteCount: 1000).crc16)
         XCTAssertEqual(0, buffer.prefix(maxByteCount: 10).count)
     }
+
+    func testBackfillRangePadsWindow() {
+        let activation = Date(timeIntervalSince1970: 1_700_000_000)
+        let window = DateInterval(start: activation.addingTimeInterval(3600), end: activation.addingTimeInterval(7200))
+
+        let range = TransmitterSession.backfillRange(for: window, activationDate: activation)
+
+        XCTAssertEqual(3300, range?.start)
+        XCTAssertEqual(7500, range?.end)
+    }
+
+    func testBackfillRangeClampsStartAtActivation() {
+        let activation = Date(timeIntervalSince1970: 1_700_000_000)
+        let window = DateInterval(start: activation.addingTimeInterval(-600), end: activation.addingTimeInterval(600))
+
+        let range = TransmitterSession.backfillRange(for: window, activationDate: activation)
+
+        XCTAssertEqual(0, range?.start)
+        XCTAssertEqual(900, range?.end)
+    }
+
+    func testBackfillRangeIsNilBeforeActivation() {
+        // Transmitter reset after the gap began: the whole window predates activation.
+        let activation = Date(timeIntervalSince1970: 1_700_000_000)
+        let window = DateInterval(start: activation.addingTimeInterval(-7200), end: activation.addingTimeInterval(-3600))
+
+        XCTAssertNil(TransmitterSession.backfillRange(for: window, activationDate: activation))
+    }
 }

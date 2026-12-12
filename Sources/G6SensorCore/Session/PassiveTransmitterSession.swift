@@ -163,6 +163,8 @@ public final class PassiveTransmitterSession: TransmitterSessioning {
 extension PassiveTransmitterSession: TransmitterConnectionDelegate {
 
     func transmitterConnection(_ connection: TransmitterConnection, peripheralManager: PeripheralManager, isReadyWithError error: Error?) {
+        handler.mutate { $0.resetBackfillBuffer() }
+
         if let error = error {
             delegateQueue.async {
                 self.delegate?.transmitterSession(self, didError: error)

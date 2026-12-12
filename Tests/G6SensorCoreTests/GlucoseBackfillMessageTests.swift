@@ -68,6 +68,9 @@ class GlucoseBackfillMessageTests: XCTestCase {
         XCTAssertEqual(message.endTime, messages.last!.timestamp)
 
         XCTAssertTrue(messages.first!.timestamp <= messages.last!.timestamp)
+        XCTAssertTrue(messages.matchesBackfillWindow(message, complete: true))
+        XCTAssertTrue(Array(messages.dropLast()).matchesBackfillWindow(message, complete: false))
+        XCTAssertFalse(Array(messages.dropLast()).matchesBackfillWindow(message, complete: true))
     }
 
     func testGlucoseBackfill2() {
@@ -281,6 +284,8 @@ class GlucoseBackfillMessageTests: XCTestCase {
 
         XCTAssertNotEqual(response.startTime, messages.first!.timestamp)
         XCTAssertNotEqual(response.endTime, messages.last!.timestamp)
+        XCTAssertFalse(messages.matchesBackfillWindow(response, complete: true))
+        XCTAssertFalse(messages.matchesBackfillWindow(response, complete: false))
 
         XCTAssertEqual(191, messages.count)
     }
@@ -316,6 +321,8 @@ class GlucoseBackfillMessageTests: XCTestCase {
         XCTAssertNotEqual(response.startTime, messages.first!.timestamp)
         XCTAssertNotEqual(response.endTime, messages.last!.timestamp)
         XCTAssertFalse(messages.first!.timestamp <= messages.last!.timestamp)
+        XCTAssertFalse(messages.matchesBackfillWindow(response, complete: true))
+        XCTAssertFalse(messages.matchesBackfillWindow(response, complete: false))
 
         XCTAssertEqual(17, messages.count)
     }
@@ -427,6 +434,8 @@ class GlucoseBackfillMessageTests: XCTestCase {
         XCTAssertNotEqual(response.startTime, messages.first!.timestamp)
         XCTAssertNotEqual(response.endTime, messages.last!.timestamp)
         XCTAssertFalse(messages.first!.timestamp <= messages.last!.timestamp)
+        XCTAssertFalse(messages.matchesBackfillWindow(response, complete: true))
+        XCTAssertFalse(messages.matchesBackfillWindow(response, complete: false))
 
         XCTAssertEqual(191, messages.count)
     }

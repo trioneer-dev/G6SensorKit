@@ -567,9 +567,20 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
     /// frames, so a short buffer is a prefix rather than one with holes, and a
     /// partial recovery is delivered instead of discarded.
     private func drainBackfill(ack: GlucoseBackfillRxMessage, timeMessage: TransmitterTimeRxMessage, activationDate: Date) throws {
+        defer {
+            backfillLock.lock()
+            backfillBuffer = nil
+            backfillLock.unlock()
+        }
+
         guard let buffer = awaitBackfillFrames(expecting: ack), buffer.count > 0 else {
             throw TransmitterError.observationError(
                 "Backfill acknowledged \(ack.bufferLength) bytes but no frames arrived")
+        }
+
+        guard buffer.count <= Int(ack.bufferLength) else {
+            throw TransmitterError.observationError(
+                "Backfill expected \(ack.bufferLength) bytes, but received \(buffer.count)")
         }
 
         let complete = buffer.count == Int(ack.bufferLength)
@@ -584,16 +595,18 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
                         String(buffer.count), String(ack.bufferLength))
         }
 
-        let glucose = buffer.glucose.map {
-            Glucose(transmitterID: id.id, status: ack.status, glucoseMessage: $0, timeMessage: timeMessage, activationDate: activationDate)
-        }
-
-        guard glucose.count > 0 else {
+        let subMessages = buffer.glucose
+        guard !subMessages.isEmpty else {
             return
         }
 
-        guard glucose.first!.glucoseMessage.timestamp <= glucose.last!.glucoseMessage.timestamp else {
-            throw TransmitterError.observationError("Backfill timestamps out of order: \(glucose.first!.glucoseMessage.timestamp) - \(glucose.last!.glucoseMessage.timestamp)")
+        guard subMessages.matchesBackfillWindow(ack, complete: complete) else {
+            throw TransmitterError.observationError(
+                "Backfill time interval not reflected in glucose: \(ack.startTime)-\(ack.endTime), buffer: \(subMessages.first!.timestamp)-\(subMessages.last!.timestamp)")
+        }
+
+        let glucose = subMessages.map {
+            Glucose(transmitterID: id.id, status: ack.status, glucoseMessage: $0, timeMessage: timeMessage, activationDate: activationDate)
         }
 
         log.default("Backfill delivered %{public}@ readings", String(glucose.count))

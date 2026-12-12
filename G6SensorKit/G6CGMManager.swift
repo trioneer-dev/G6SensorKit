@@ -70,6 +70,11 @@ public final class G6CGMManager: CGMManager {
     /// Battery is re-read at most this often.
     private static let batteryReadInterval: TimeInterval = .hours(2)
 
+    /// Readings further ahead of the device clock than this are discarded:
+    /// a real transmitter reading is never materially in the future, and a
+    /// future-dated sample sorts ahead of every subsequent reading in the host.
+    private static let maxFutureReadingAhead: TimeInterval = .minutes(5)
+
     public static let pluginIdentifier = "G6SensorKit"
 
     /// Posted on the main queue whenever observers are notified; the object
@@ -1112,6 +1117,13 @@ extension G6CGMManager: TransmitterSessionDelegate {
         // Warm-up readings are not delivered: the transmitter's own algorithm
         // state governs, and dosing on warm-up data is unsafe.
         guard glucose.state.hasReliableGlucose else {
+            return nil
+        }
+
+        let now = Date()
+        guard glucose.readDate <= now.addingTimeInterval(Self.maxFutureReadingAhead) else {
+            log.error("Dropping future-dated glucose reading (%{public}@ vs %{public}@)",
+                      String(describing: glucose.readDate), String(describing: now))
             return nil
         }
 

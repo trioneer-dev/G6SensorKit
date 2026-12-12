@@ -120,3 +120,37 @@ struct GlucoseBackfillFrameBuffer {
         }
     }
 }
+
+extension Array where Element == GlucoseSubMessage {
+    /// Whether decoded backfill entries match the acknowledgement's time
+    /// window in non-decreasing timestamp order.
+    ///
+    /// The Dexcom app also fetches encrypted/non-glucose telemetry over the
+    /// same backfill characteristic and `0x50`/`0x51` opcode; those streams
+    /// carry valid byte lengths and CRCs, so matching `ack.startTime` (and
+    /// `ack.endTime` when complete) is what distinguishes real glucose data.
+    func matchesBackfillWindow(_ ack: GlucoseBackfillRxMessage, complete: Bool) -> Bool {
+        guard let first = first, let last = last else {
+            return false
+        }
+        guard ack.startTime <= ack.endTime else {
+            return false
+        }
+        guard first.timestamp == ack.startTime else {
+            return false
+        }
+        if complete, last.timestamp != ack.endTime {
+            return false
+        }
+
+        var previous = ack.startTime
+        for message in self {
+            guard message.timestamp >= previous, message.timestamp <= ack.endTime else {
+                return false
+            }
+            previous = message.timestamp
+        }
+
+        return true
+    }
+}

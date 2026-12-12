@@ -114,7 +114,7 @@ public final class G6CGMManager: CGMManager {
 
     /// A low battery read waiting for the next read to confirm it. In memory
     /// only: after a relaunch the next low read is confirmed again.
-    private let lockedUnconfirmedLowBattery: Locked<BatteryStatusRxMessage?> = Locked(nil)
+    private let lockedLowBatteryConfirmation = Locked(LowBatteryConfirmation())
 
     /// Alerts currently raised, so an ongoing condition is not re-issued on
     /// every connection. In memory only: on relaunch the first evaluation
@@ -602,6 +602,8 @@ public final class G6CGMManager: CGMManager {
         lockedCommandQueue.mutate { $0.removeAll() }
         lockedInFlightCommand.mutate { $0 = nil }
         lockedRaisedAlerts.mutate { $0 = [] }
+        // A low read from the old transmitter must not confirm the new one's.
+        lockedLowBatteryConfirmation.mutate { $0.reset() }
 
         mutateState { state in
             state.transmitterID = id
@@ -963,15 +965,15 @@ extension G6CGMManager: TransmitterSessionDelegate {
         // The first real value after the wake-up ramp may be low, so a low
         // read is confirmed by the next cycle's read before it can alert.
         // Passive mode can't ask for a read, so it stores what it observes.
-        let awaitingConfirmation = lockedUnconfirmedLowBattery.mutate { pending in
-            pending = (message.needsConfirmation && pending == nil) ? message : nil
-        } != nil
-        if awaitingConfirmation, let activeSession = session as? TransmitterSession {
-            log.default("Low battery read; confirming with the next cycle's read before storing")
-            activeSession.shouldReadBattery = true
-            return
+        if let activeSession = session as? TransmitterSession {
+            var store = true
+            lockedLowBatteryConfirmation.mutate { store = $0.shouldStore(message, at: Date()) }
+            guard store else {
+                log.default("Low battery read; confirming with the next cycle's read before storing")
+                activeSession.shouldReadBattery = true
+                return
+            }
         }
-        lockedUnconfirmedLowBattery.value = nil
 
         mutateState { state in
             state.battery = G6BatteryStatus(message: message)

@@ -74,4 +74,14 @@ class BatteryStatusRxMessageTests: XCTestCase {
         XCTAssertFalse(batteryMessage(voltageA: 300, voltageB: 179).hasPlausibleVoltage)
         XCTAssertFalse(batteryMessage(voltageA: 179, voltageB: 300).hasPlausibleVoltage)
     }
+
+    func testLowReadNeedsConfirmation() {
+        // First real value after the 0 mV wake-up ramp, e.g. 2700 mV.
+        XCTAssertTrue(batteryMessage(voltageA: 300, voltageB: 270).needsConfirmation)
+        XCTAssertTrue(batteryMessage(voltageA: 300, voltageB: 279).needsConfirmation)
+        XCTAssertFalse(batteryMessage(voltageA: 300, voltageB: 280).needsConfirmation)
+        XCTAssertFalse(batteryMessage(voltageA: 316, voltageB: 303).needsConfirmation)
+        // Implausible reads are skipped, not confirmed.
+        XCTAssertFalse(batteryMessage(voltageA: 0, voltageB: 0).needsConfirmation)
+    }
 }

@@ -117,6 +117,10 @@ public final class G6CGMManager: CGMManager {
     /// the time before it, so its reading still shows that session.
     private let lockedJustStoppedSession: Locked<(start: Date, stoppedAt: Date)?> = Locked(nil)
 
+    /// A low battery read waiting for the next read to confirm it. In memory
+    /// only: after a relaunch the next low read is confirmed again.
+    private let lockedUnconfirmedLowBattery: Locked<BatteryStatusRxMessage?> = Locked(nil)
+
     /// Alerts currently raised, so an ongoing condition is not re-issued on
     /// every connection. In memory only: on relaunch the first evaluation
     /// re-raises whatever still applies. Locked: evaluations run on the
@@ -960,6 +964,19 @@ extension G6CGMManager: TransmitterSessionDelegate {
         }
 
         log.default("Battery: A %d, B %d, resist %d", Int(message.voltageA), Int(message.voltageB), Int(message.resist))
+
+        // The first real value after the wake-up ramp may be low, so a low
+        // read is confirmed by the next cycle's read before it can alert.
+        // Passive mode can't ask for a read, so it stores what it observes.
+        let awaitingConfirmation = lockedUnconfirmedLowBattery.mutate { pending in
+            pending = (message.needsConfirmation && pending == nil) ? message : nil
+        } != nil
+        if awaitingConfirmation, let activeSession = session as? TransmitterSession {
+            log.default("Low battery read; confirming with the next cycle's read before storing")
+            activeSession.shouldReadBattery = true
+            return
+        }
+        lockedUnconfirmedLowBattery.value = nil
 
         mutateState { state in
             state.battery = G6BatteryStatus(message: message)

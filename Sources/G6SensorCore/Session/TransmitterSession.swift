@@ -609,6 +609,13 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
         let buffer = receivedBuffer.prefix(maxByteCount: Int(ack.bufferLength))
         let droppedExtraBytes = receivedBuffer.count - buffer.count
 
+        // An overlong stream must end the ack on a frame boundary, or the
+        // trimmed buffer looks short and would skip the CRC.
+        if receivedBuffer.count > Int(ack.bufferLength), buffer.count != Int(ack.bufferLength) {
+            throw TransmitterError.observationError(
+                "Backfill acknowledged \(ack.bufferLength) bytes, but \(receivedBuffer.count) arrived and the acknowledged length ends mid-frame")
+        }
+
         guard buffer.count > 0 else {
             throw TransmitterError.observationError(
                 "Backfill acknowledged \(ack.bufferLength) bytes but no frames arrived")

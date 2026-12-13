@@ -169,8 +169,9 @@ notifications and there is no request function, because the Dexcom app drives
 the session. Invalid data (CRC or window mismatch), or a window that maps to no time after
 activation, clears the request; an
 incomplete transfer is retried up to 3 times. Readings before the session
-start, future-dated readings and bytes past the acknowledged length are
-dropped individually rather than rejecting the batch.
+start, future-dated readings and whole frames past the acknowledged length are
+dropped individually rather than rejecting the batch. An overlong stream whose
+acknowledged length ends mid-frame is invalid, because the CRC can't cover it.
 
 ## The passive session
 

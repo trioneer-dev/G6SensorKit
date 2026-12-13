@@ -654,6 +654,52 @@ class GlucoseBackfillMessageTests: XCTestCase {
         XCTAssertEqual(5, result.glucose.count)
     }
 
+    func testActiveBackfillRejectsOverlongStreamEndingMidFrame() {
+        let buffer = buffer(from: Self.glucoseBackfill1)
+        let currentTime = buffer.glucose.last!.timestamp + 30
+        // Ack claims 45 of the 50 bytes: the cut lands inside the last frame.
+        var ackData = Data(Self.glucoseBackfill1.ack.prefix(12))
+        ackData.append(UInt32(45))
+        ackData.append(buffer.prefix(maxByteCount: 45).crc16)
+        let ack = GlucoseBackfillRxMessage(data: Data(ackData).appendingCRC())!
+        let timeMessage = TransmitterTimeRxMessage(status: 0, currentTime: currentTime, sessionStartTime: currentTime - 86_400)
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let activationDate = now.addingTimeInterval(-TimeInterval(currentTime))
+
+        XCTAssertThrowsError(try TransmitterSession.decodeBackfill(
+            buffer: buffer,
+            ack: ack,
+            timeMessage: timeMessage,
+            activationDate: activationDate,
+            transmitterID: "80ABCD",
+            now: now
+        ))
+    }
+
+    func testActiveBackfillDeliversShortStreamAsIncomplete() throws {
+        let full = buffer(from: Self.glucoseBackfill1)
+        let currentTime = full.glucose.last!.timestamp + 30
+        // Stream cut short after two of the three acknowledged frames.
+        let buffer = full.prefix(maxByteCount: 40)
+        let ack = GlucoseBackfillRxMessage(data: Self.glucoseBackfill1.ack)!
+        let timeMessage = TransmitterTimeRxMessage(status: 0, currentTime: currentTime, sessionStartTime: currentTime - 86_400)
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let activationDate = now.addingTimeInterval(-TimeInterval(currentTime))
+
+        let result = try TransmitterSession.decodeBackfill(
+            buffer: buffer,
+            ack: ack,
+            timeMessage: timeMessage,
+            activationDate: activationDate,
+            transmitterID: "80ABCD",
+            now: now
+        )
+
+        XCTAssertFalse(result.complete)
+        XCTAssertEqual(0, result.droppedExtraBytes)
+        XCTAssertFalse(result.glucose.isEmpty)
+    }
+
     func testFrameBufferPrefixKeepsWholeFrames() {
         let buffer = buffer(from: Self.glucoseBackfill1)
 

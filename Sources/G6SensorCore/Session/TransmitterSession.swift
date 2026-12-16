@@ -369,9 +369,14 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
                 if self.shouldReadBattery {
                     self.log.debug("Reading battery status")
                     if let batteryMessage = try? peripheral.readBatteryStatus() {
-                        self.shouldReadBattery = false
-                        self.delegateQueue.async {
-                            self.delegate?.transmitterSession(self, didReadBattery: batteryMessage)
+                        if batteryMessage.hasPlausibleVoltage {
+                            self.shouldReadBattery = false
+                            self.delegateQueue.async {
+                                self.delegate?.transmitterSession(self, didReadBattery: batteryMessage)
+                            }
+                        } else {
+                            self.log.default("Ignoring implausible battery read (A %d, B %d, resist %d); will retry next cycle",
+                                             Int(batteryMessage.voltageA), Int(batteryMessage.voltageB), Int(batteryMessage.resist))
                         }
                     }
                 }

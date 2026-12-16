@@ -117,6 +117,10 @@ public final class G6CGMManager: CGMManager {
     /// the time before it, so its reading still shows that session.
     private let lockedJustStoppedSession: Locked<(start: Date, stoppedAt: Date)?> = Locked(nil)
 
+    /// A low battery read waiting for the next read to confirm it. In memory
+    /// only: after a relaunch the next low read is confirmed again.
+    private let lockedLowBatteryConfirmation = Locked(LowBatteryConfirmation())
+
     /// Alerts currently raised, so an ongoing condition is not re-issued on
     /// every connection. In memory only: on relaunch the first evaluation
     /// re-raises whatever still applies. Locked: evaluations run on the
@@ -603,6 +607,8 @@ public final class G6CGMManager: CGMManager {
         lockedCommandQueue.mutate { $0.removeAll() }
         lockedInFlightCommand.mutate { $0 = nil }
         lockedRaisedAlerts.mutate { $0 = [] }
+        // A low read from the old transmitter must not confirm the new one's.
+        lockedLowBatteryConfirmation.mutate { $0.reset() }
 
         mutateState { state in
             state.transmitterID = id
@@ -777,7 +783,7 @@ public final class G6CGMManager: CGMManager {
                 }
             }
 
-            if let last = state.battery?.date, Date().timeIntervalSince(last) < Self.batteryReadInterval {
+            if let last = state.battery, last.hasPlausibleVoltage, Date().timeIntervalSince(last.date) < Self.batteryReadInterval {
                 // Battery was read recently.
             } else {
                 session.shouldReadBattery = true
@@ -954,7 +960,25 @@ extension G6CGMManager: TransmitterSessionDelegate {
     }
 
     public func transmitterSession(_ session: any TransmitterSessioning, didReadBattery message: BatteryStatusRxMessage) {
+        guard message.hasPlausibleVoltage else {
+            log.default("Ignoring implausible battery read: A %d, B %d, resist %d", Int(message.voltageA), Int(message.voltageB), Int(message.resist))
+            return
+        }
+
         log.default("Battery: A %d, B %d, resist %d", Int(message.voltageA), Int(message.voltageB), Int(message.resist))
+
+        // The first real value after the wake-up ramp may be low, so a low
+        // read is confirmed by the next cycle's read before it can alert.
+        // Passive mode can't ask for a read, so it stores what it observes.
+        if let activeSession = session as? TransmitterSession {
+            var store = true
+            lockedLowBatteryConfirmation.mutate { store = $0.shouldStore(message, at: Date()) }
+            guard store else {
+                log.default("Low battery read; confirming with the next cycle's read before storing")
+                activeSession.shouldReadBattery = true
+                return
+            }
+        }
 
         mutateState { state in
             state.battery = G6BatteryStatus(message: message)

@@ -136,9 +136,7 @@ extension G6CGMManager {
             log.default("Issuing alert: %{public}@", alert.rawValue)
             let issued = alert.alert(managerIdentifier: Self.pluginIdentifier, delayed: delayed, undelivered: undelivered)
             delegateForAlerts.notify { delegate in
-                Task {
-                    await delegate?.issueAlert(issued)
-                }
+                await delegate?.issueAlert(issued)
             }
         }
 
@@ -149,9 +147,7 @@ extension G6CGMManager {
                 alertIdentifier: alert.identifier
             )
             delegateForAlerts.notify { delegate in
-                Task {
-                    await delegate?.retractAlert(identifier: identifier)
-                }
+                await delegate?.retractAlert(identifier: identifier)
             }
         }
     }

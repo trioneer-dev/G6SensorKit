@@ -253,15 +253,6 @@ public final class G6CGMManager: CGMManager {
         logStateSnapshot()
     }
 
-    public var delegateQueue: DispatchQueue! {
-        get {
-            return delegate.queue
-        }
-        set {
-            delegate.queue = newValue
-        }
-    }
-
     private let delegate = WeakSynchronizedDelegate<CGMManagerDelegate>()
 
     public var debugDescription: String {
@@ -307,7 +298,7 @@ public final class G6CGMManager: CGMManager {
 
     private func notifyDelegateOfStateChange() {
         delegate.notify { delegate in
-            delegate?.cgmManagerDidUpdateState(self)
+            await delegate?.cgmManagerDidUpdateState(self)
         }
     }
 
@@ -477,7 +468,7 @@ public final class G6CGMManager: CGMManager {
                 failureMessage: LocalizedString("Stopped by user", comment: "Reason recorded when a session ends because the user stopped it")
             )
             delegate.notify { delegate in
-                delegate?.cgmManager(self, hasNew: [sensorEnded])
+                await delegate?.cgmManager(self, hasNew: [sensorEnded])
             }
         }
         mutateState { state in
@@ -576,7 +567,7 @@ public final class G6CGMManager: CGMManager {
                 failureMessage: LocalizedString("Ended because you replaced the transmitter", comment: "Reason recorded when a session ends due to a transmitter swap")
             )
             delegate.notify { delegate in
-                delegate?.cgmManager(self, hasNew: [sensorEnded])
+                await delegate?.cgmManager(self, hasNew: [sensorEnded])
             }
 
             // No stop is sent to the old transmitter: commands go out only
@@ -596,7 +587,7 @@ public final class G6CGMManager: CGMManager {
                 expectedLifetime: state.transmitterLifetime
             )
             delegate.notify { delegate in
-                delegate?.cgmManager(self, hasNew: [ended])
+                await delegate?.cgmManager(self, hasNew: [ended])
             }
         }
 
@@ -820,21 +811,21 @@ public final class G6CGMManager: CGMManager {
 }
 
 
-// MARK: - DeviceConfigurationSharing
+// MARK: - PluginConfigurationSharing
 
-extension G6CGMManager: DeviceConfigurationSharing {
+extension G6CGMManager: PluginConfigurationSharing {
 
     /// Reads the transmitter another controller shares, on the slot that
     /// controller picked so the two never take each other's connection.
-    public convenience init?(adopting configuration: SharedDeviceConfiguration, localState: [String: Any]?) {
+    public convenience init?(adopting configuration: SharedPluginConfiguration, localState: [String: Any]?) {
         guard let state = G6CGMManagerState.adopted(from: configuration.state) else {
             return nil
         }
         self.init(state: state)
     }
 
-    public func exportConfiguration() -> SharedDeviceConfiguration {
-        return SharedDeviceConfiguration(managerIdentifier: pluginIdentifier, asOf: Date(), state: state.sharedState)
+    public func exportConfiguration() -> SharedPluginConfiguration {
+        return SharedPluginConfiguration(managerIdentifier: pluginIdentifier, asOf: Date(), state: state.sharedState)
     }
 
     public var isConfigurationSharingEnabled: Bool {
@@ -884,7 +875,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
         log.error("Session error: %{public}@", String(describing: error))
         connectionPhase = .searching
         delegate.notify { delegate in
-            delegate?.cgmManager(self, hasNew: .error(error))
+            await delegate?.cgmManager(self, hasNew: .error(error))
         }
     }
 
@@ -901,7 +892,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
             // staleness rather than silently showing nothing.
             log.default("Reading not usable, state: %{public}@", String(describing: glucose.state))
             delegate.notify { delegate in
-                delegate?.cgmManager(self, hasNew: .unreliableData)
+                await delegate?.cgmManager(self, hasNew: .unreliableData)
             }
             return
         }
@@ -1098,7 +1089,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
         }
 
         delegate.notify { delegate in
-            delegate?.cgmManager(self, hasNew: valid)
+            await delegate?.cgmManager(self, hasNew: valid)
         }
     }
 
@@ -1127,7 +1118,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
 
     private func deliver(_ samples: [NewGlucoseSample]) {
         delegate.notify { delegate in
-            delegate?.cgmManager(self, hasNew: .newData(samples))
+            await delegate?.cgmManager(self, hasNew: .newData(samples))
         }
     }
 
@@ -1311,7 +1302,7 @@ extension G6CGMManager: TransmitterCommandSource {
                     failureMessage: LocalizedString("Stopped by user", comment: "Reason recorded when a session ends because the user stopped it")
                 )
                 delegate.notify { delegate in
-                    delegate?.cgmManager(self, hasNew: [sensorEnded])
+                    await delegate?.cgmManager(self, hasNew: [sensorEnded])
                 }
             }
             mutateState { state in

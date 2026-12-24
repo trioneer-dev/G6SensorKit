@@ -78,33 +78,7 @@ extension G6CGMManager {
             due.insert(.lastSessionForTransmitter)
         }
 
-        if let reading = state.latestReading {
-            if reading.calibrationState.isSensorFailed {
-                due.insert(.sensorFailed)
-            }
-            if reading.calibrationState.needsCalibration {
-                due.insert(.calibrationNeeded)
-            }
-        }
-
-        if state.sensorStartDate != nil, let expiration = state.sensorExpirationDate {
-            let remaining = expiration.timeIntervalSince(now)
-            if remaining <= 0 {
-                due.insert(.sensorExpired)
-            } else if remaining <= Self.sensorExpiryImminent {
-                due.insert(.sensorExpiringImminently)
-            } else if remaining <= Self.sensorExpiryWarning {
-                due.insert(.sensorExpiringSoon)
-            }
-        }
-
-        // Signal loss only counts while a session should be producing data;
-        // during warm-up, or with no sensor, silence is expected.
-        if state.sensorStartDate != nil, !state.isInWarmup {
-            if let last = state.latestReading?.date, now.timeIntervalSince(last) > .minutes(20) {
-                due.insert(.signalLoss)
-            }
-        }
+        due.formUnion(sensorAlerts(now: now))
 
         // A flagged command still queued well past the usual connection gap.
         // Retracted once it goes out or is withdrawn.
@@ -121,6 +95,45 @@ extension G6CGMManager {
         }
 
         reconcileAlerts(due: due, delayed: delayed?.command, undelivered: undelivered)
+    }
+
+    private func sensorAlerts(now: Date) -> Set<G6Alert> {
+        let condition = state.sensorCondition
+
+        // A failed sensor needs replacing now. Its calibration and session
+        // length no longer matter.
+        guard condition != .failed else {
+            return [.sensorFailed]
+        }
+
+        var due: Set<G6Alert> = []
+
+        if let reading = state.latestReading, reading.calibrationState.needsCalibration {
+            due.insert(.calibrationNeeded)
+        }
+
+        guard state.sensorStartDate != nil else {
+            return due
+        }
+
+        if let expiration = state.sensorExpirationDate {
+            let remaining = expiration.timeIntervalSince(now)
+            if remaining <= 0 {
+                due.insert(.sensorExpired)
+            } else if remaining <= Self.sensorExpiryImminent {
+                due.insert(.sensorExpiringImminently)
+            } else if remaining <= Self.sensorExpiryWarning {
+                due.insert(.sensorExpiringSoon)
+            }
+        }
+
+        // Only while a session should be producing data; during warm-up, or
+        // with no sensor, silence is expected. A temporary issue is only shown
+        // as a status: it usually clears within a reading or two.
+        if !state.isInWarmup, condition == .signalLoss {
+            due.insert(.signalLoss)
+        }
+        return due
     }
 
     private func reconcileAlerts(due: Set<G6Alert>, delayed: Command?, undelivered: [UndeliveredCommand]) {

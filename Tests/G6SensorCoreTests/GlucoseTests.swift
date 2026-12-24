@@ -57,6 +57,19 @@ class GlucoseTests: XCTestCase {
         XCTAssertEqual(calendar.date(from: DateComponents(year: 2016, month: 12, day: 6, hour: 7, minute: 51, second: 38))!, glucose.readDate)
     }
 
+    /// A synthetic frame: status OK and a number in the glucose field, but the
+    /// state byte says temporary sensor issue. The state decides.
+    func testTemporarySensorIssueWithholdsGlucoseThoughStatusIsOK() {
+        let payload = Data(hexadecimalString: "3100680a00008a715700cc0012ff")!
+        let message = GlucoseRxMessage(data: payload.appendingCRC())!
+        let glucose = Glucose(transmitterID: "123456", glucoseMessage: message, timeMessage: timeMessage, activationDate: activationDate)
+
+        XCTAssertEqual(TransmitterStatus.ok, glucose.status)
+        XCTAssertEqual(.known(.temporarySensorIssue), glucose.state)
+        XCTAssertNil(glucose.glucoseMgDL)
+        XCTAssertTrue(glucose.hasValidSensorSession)
+    }
+
     func testNegativeTrend() {
         let data = Data(hexadecimalString: "31006f0a0000be7957007a0006e4818d")!
         let message = GlucoseRxMessage(data: data)!

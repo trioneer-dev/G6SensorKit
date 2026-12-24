@@ -59,7 +59,7 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
     // MARK: - Derived presentation
 
     var phase: G6SessionPhase {
-        if let reading = state.latestReading, reading.calibrationState.isSensorFailed {
+        if state.isSensorFailed {
             return .failed
         }
         // Warm-up reported by the transmitter counts even when no start time
@@ -81,21 +81,24 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         if state.isInWarmup {
             return .warmup
         }
-        if let expiration = state.sensorExpirationDate {
-            if expiration <= Date() {
-                return .expired
-            }
-            if expiration.timeIntervalSinceNow <= .hours(24) {
-                return .expiringSoon
-            }
+        if let expiration = state.sensorExpirationDate, expiration <= Date() {
+            return .expired
         }
-        if isSignalLost {
+        switch cgmManager.sensorCondition {
+        case .signalLoss?:
             return .signalLoss
+        case .temporaryIssue?:
+            return .sensorIssue
+        case .failed?, nil:
+            break
+        }
+        if let expiration = state.sensorExpirationDate, expiration.timeIntervalSinceNow <= .hours(24) {
+            return .expiringSoon
         }
         return .active
     }
 
-    var isSignalLost: Bool {
+    var hasNoRecentReading: Bool {
         guard let date = state.latestReading?.date else {
             // Before the first reading is due (after setup, a relaunch or a
             // switch from CGMBLEKit) nothing is lost yet.
@@ -107,7 +110,7 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
     /// No more readings to show. An expired session can still send readings,
     /// for example on a modified transmitter with a longer session length.
     var sessionIsOver: Bool {
-        phase == .failed || (phase == .expired && isSignalLost)
+        phase == .failed || (phase == .expired && hasNoRecentReading)
     }
 
     /// Warm-up shows warm-up progress; otherwise progress through the session.
@@ -117,7 +120,7 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
             return 0
         case .expired, .failed:
             return 1
-        case .warmup, .active, .expiringSoon, .signalLoss, .awaitingReading:
+        case .warmup, .active, .expiringSoon, .sensorIssue, .signalLoss, .awaitingReading:
             break
         }
         if state.isInWarmup, let start = state.sensorStartDate {
@@ -136,7 +139,7 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
         switch phase {
         case .warmup:
             return state.warmupEndDate.map { max(0, $0.timeIntervalSinceNow) }
-        case .active, .expiringSoon, .signalLoss, .awaitingReading:
+        case .active, .expiringSoon, .sensorIssue, .signalLoss, .awaitingReading:
             guard !state.hasSessionWithUnknownStart else { return nil }
             return state.sensorExpirationDate.map { max(0, $0.timeIntervalSinceNow) }
         case .noSession, .transmitterExpired, .expired, .failed:
@@ -146,7 +149,7 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
 
     /// None during warm-up or after signal loss, so a stale value never shows.
     var displayedReading: G6StoredReading? {
-        guard let reading = state.latestReading, !isSignalLost, !state.isInWarmup else {
+        guard let reading = state.latestReading, !hasNoRecentReading, !state.isInWarmup else {
             return nil
         }
         return reading
@@ -329,7 +332,7 @@ struct G6SettingsView: View {
                     .foregroundColor(.secondary)
                 Spacer()
             }
-        case .warmup, .active, .expiringSoon, .signalLoss, .awaitingReading:
+        case .warmup, .active, .expiringSoon, .sensorIssue, .signalLoss, .awaitingReading:
             if let remaining = viewModel.remaining {
                 HStack(alignment: .lastTextBaseline) {
                     Text(viewModel.phase == .warmup
@@ -578,6 +581,13 @@ struct G6SettingsView: View {
                 title: LocalizedString("Sensor Ending Soon", comment: "Status title in the last 24 hours of a session"),
                 message: LocalizedString("Your sensor session ends in less than 24 hours. Prepare a new sensor.", comment: "Status message in the last 24 hours of a session")
             )
+        case .sensorIssue:
+            return Status(
+                icon: "exclamationmark.circle.fill",
+                color: guidanceColors.warning,
+                title: LocalizedString("Temporary Sensor Issue", comment: "Status title when the transmitter reports a temporary sensor issue"),
+                message: LocalizedString("Your sensor has a temporary issue and does not send readings. Until readings come back, measure your glucose with a fingerstick meter.", comment: "Status message when the transmitter reports a temporary sensor issue")
+            )
         case .signalLoss:
             return Status(
                 icon: "antenna.radiowaves.left.and.right.slash",
@@ -590,7 +600,7 @@ struct G6SettingsView: View {
                 icon: "exclamationmark.triangle.fill",
                 color: guidanceColors.critical,
                 title: LocalizedString("Sensor Expired", comment: "Status title once the session is over"),
-                message: viewModel.isSignalLost
+                message: viewModel.hasNoRecentReading
                     ? LocalizedString("Replace your sensor now. You get no glucose readings until you replace it.", comment: "Status message once the session is over")
                     : LocalizedString("Your sensor reached the end of its session length. The transmitter still sends readings, and this app still uses them. Replace the sensor soon. To end the session, use Stop Sensor Session.", comment: "Status message when the session length passed but readings still arrive")
             )

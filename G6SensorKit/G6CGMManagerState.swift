@@ -411,6 +411,14 @@ public struct G6CGMManagerState: RawRepresentable {
         return algorithmStateRawValue.map { CalibrationState(rawValue: $0).isSensorFailed } ?? false
     }
 
+    public var sensorCondition: SensorCondition? {
+        return SensorCondition.current(
+            state: algorithmStateRawValue.map(CalibrationState.init(rawValue:)),
+            stateDate: algorithmStateDate,
+            latestReadingDate: latestReading?.date
+        )
+    }
+
     /// Past its reported lifetime. An expired transmitter still authenticates
     /// and answers reads, but refuses to start a new sensor session.
     public var isTransmitterExpired: Bool {

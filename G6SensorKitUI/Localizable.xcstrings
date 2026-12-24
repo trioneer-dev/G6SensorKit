@@ -1108,6 +1108,18 @@
     "The first reading arrives within 5 minutes.": {
       "extractionState": "manual",
       "comment": "Status message before the first reading"
+    },
+    "Sensor Issue": {
+      "extractionState": "manual",
+      "comment": "Status highlight when the transmitter reports a temporary sensor issue"
+    },
+    "Temporary Sensor Issue": {
+      "extractionState": "manual",
+      "comment": "Status title when the transmitter reports a temporary sensor issue"
+    },
+    "Your sensor has a temporary issue and does not send readings. Until readings come back, measure your glucose with a fingerstick meter.": {
+      "extractionState": "manual",
+      "comment": "Status message when the transmitter reports a temporary sensor issue"
     }
   },
   "version": "1.1"

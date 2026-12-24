@@ -64,7 +64,7 @@ extension G6CGMManager: CGMManagerUI {
     public var cgmStatusHighlight: DeviceStatusHighlight? {
         // Ordered by urgency: a failed sensor outranks warm-up, which outranks
         // a stale signal.
-        if let reading = state.latestReading, reading.calibrationState.isSensorFailed {
+        if state.isSensorFailed {
             return G6StatusHighlight(
                 localizedMessage: LocalizedString("Sensor Failed", comment: "Status highlight for failed sensor"),
                 imageName: "exclamationmark.circle.fill",
@@ -127,19 +127,28 @@ extension G6CGMManager: CGMManagerUI {
             )
         }
 
+        switch sensorCondition {
+        case .signalLoss?:
+            return G6StatusHighlight(
+                localizedMessage: LocalizedString("Signal Loss", comment: "Status highlight for signal loss"),
+                imageName: "antenna.radiowaves.left.and.right.slash",
+                state: .critical
+            )
+        case .temporaryIssue?:
+            return G6StatusHighlight(
+                localizedMessage: LocalizedString("Sensor Issue", comment: "Status highlight when the transmitter reports a temporary sensor issue"),
+                imageName: "exclamationmark.circle.fill",
+                state: .warning
+            )
+        case .failed?, nil:
+            break
+        }
+
         if let reading = state.latestReading, reading.calibrationState.needsCalibration {
             return G6StatusHighlight(
                 localizedMessage: LocalizedString("Calibration Needed", comment: "Status highlight when a calibration is requested"),
                 imageName: "drop.fill",
                 state: .normalCGM
-            )
-        }
-
-        if isSignalLost {
-            return G6StatusHighlight(
-                localizedMessage: LocalizedString("Signal Loss", comment: "Status highlight for signal loss"),
-                imageName: "antenna.radiowaves.left.and.right.slash",
-                state: .critical
             )
         }
 
@@ -194,17 +203,10 @@ extension G6CGMManager: CGMManagerUI {
     }
 
     public var cgmStatusBadge: DeviceStatusBadge? {
-        if let reading = state.latestReading, reading.calibrationState.needsCalibration {
+        if !state.isSensorFailed, let reading = state.latestReading, reading.calibrationState.needsCalibration {
             return G6StatusBadge(image: UIImage(systemName: "drop.fill"), state: .warning)
         }
         return nil
-    }
-
-    private var isSignalLost: Bool {
-        guard let date = state.latestReading?.date else {
-            return state.sensorStartDate != nil && !state.isInWarmup && !isAwaitingFirstReading
-        }
-        return Date().timeIntervalSince(date) > .minutes(20)
     }
 }
 

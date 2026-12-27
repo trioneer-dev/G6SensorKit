@@ -89,6 +89,60 @@ class SessionReconcilerTests: XCTestCase {
         XCTAssertFalse(transition.sensorEnded)
     }
 
+    // MARK: - Sensor code
+
+    private func keepsCode(
+        sessionStart: Date?,
+        _ state: CalibrationState.State,
+        startJustSent: Bool = false,
+        replacedKnownSession: Bool = false,
+        isPassive: Bool = false
+    ) -> Bool {
+        SessionReconciler.keepsSensorCode(
+            sessionStart: sessionStart,
+            state: .known(state),
+            startJustSent: startJustSent,
+            replacedKnownSession: replacedKnownSession,
+            isPassive: isPassive
+        )
+    }
+
+    func testCodeIsKeptInTheConnectionThatSentTheStart() {
+        // The code was dropped here, and settings then showed "Not used". The
+        // reading can predate the start and still show the state before it.
+        for state: CalibrationState.State in [.warmup, .stopped, .ok, .sessionFailure15] {
+            XCTAssertTrue(keepsCode(sessionStart: nil, state, startJustSent: true), "\(state)")
+        }
+    }
+
+    func testCodeIsKeptInWarmupWithoutAStartTime() {
+        XCTAssertTrue(keepsCode(sessionStart: nil, .warmup))
+    }
+
+    func testCodeIsKeptWhileTheSessionRuns() {
+        XCTAssertTrue(keepsCode(sessionStart: at(86400), .warmup))
+        XCTAssertTrue(keepsCode(sessionStart: at(86400), .ok))
+        XCTAssertTrue(keepsCode(sessionStart: at(86400), .ok, isPassive: true))
+    }
+
+    func testCodeIsClearedWithoutASession() {
+        let ended: [CalibrationState.State] = [
+            .stopped, .ok, .sensorFailure11, .sensorFailure12,
+            .sessionFailure15, .sessionFailure16, .sessionFailure17
+        ]
+        for state in ended {
+            XCTAssertFalse(keepsCode(sessionStart: nil, state), "\(state)")
+            XCTAssertFalse(keepsCode(sessionStart: nil, state, isPassive: true), "\(state)")
+        }
+    }
+
+    func testCodeIsClearedWhenTheDexcomAppStartsASensor() {
+        // Passive mode: the code can only be an earlier sensor's.
+        XCTAssertFalse(keepsCode(sessionStart: nil, .warmup, isPassive: true))
+        XCTAssertFalse(keepsCode(sessionStart: nil, .warmup, startJustSent: true, isPassive: true))
+        XCTAssertFalse(keepsCode(sessionStart: at(86400 * 11), .warmup, replacedKnownSession: true, isPassive: true))
+    }
+
     // MARK: - Replay of a real log
 
     /// The fixture reproduces the bug: before rebasing, the first reading's

@@ -726,11 +726,15 @@ struct G6SettingsView: View {
                         ? nil
                         : viewModel.state.sensorExpirationDate.map { Self.timeFormatter.string(from: $0) }
                 )
-                LabeledValueView(
-                    label: LocalizedString("Sensor Code", comment: "Row label for the sensor code"),
-                    value: viewModel.state.sensorCode
-                        ?? LocalizedString("Not used", comment: "Value when a session runs without a sensor code")
-                )
+                // In passive mode the code is entered in the Dexcom app, so it
+                // is not known here.
+                if !viewModel.state.passiveModeEnabled {
+                    LabeledValueView(
+                        label: LocalizedString("Sensor Code", comment: "Row label for the sensor code"),
+                        value: viewModel.state.sensorCode
+                            ?? LocalizedString("Not used", comment: "Value when a session runs without a sensor code")
+                    )
+                }
             }
 
             if viewModel.state.isAnubis, !viewModel.state.passiveModeEnabled {

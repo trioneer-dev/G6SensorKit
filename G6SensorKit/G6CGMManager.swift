@@ -113,6 +113,10 @@ public final class G6CGMManager: CGMManager {
     /// transmitter's state settles the question.
     private var unverifiedSessionStart: SessionStartResponse?
 
+    /// A session start went out and the reading that ends its connection has
+    /// not arrived yet. That reading can predate the start.
+    private let lockedStartJustSent = Locked(false)
+
     /// The session a user stop just ended. The cycle that sent the stop read
     /// the time before it, so its reading still shows that session.
     private let lockedJustStoppedSession: Locked<(start: Date, stoppedAt: Date)?> = Locked(nil)
@@ -1058,6 +1062,14 @@ extension G6CGMManager: TransmitterSessionDelegate {
             ))
         }
 
+        let replacedKnownSession = transition.sensorStarted && state.sensorStartDate != nil
+
+        var startJustSent = false
+        lockedStartJustSent.mutate { value in
+            startJustSent = value
+            value = false
+        }
+
         mutateState { state in
             state.transmitterStartDate = glucose.activationDate
             state.sensorStartDate = sessionStartDate
@@ -1071,7 +1083,13 @@ extension G6CGMManager: TransmitterSessionDelegate {
             } else if let code = self.unverifiedSessionStart, !code.isAccepted {
                 state.lastSessionStartFailure = self.describeStartRefusal(code)
             }
-            if sessionStartDate == nil {
+            if !SessionReconciler.keepsSensorCode(
+                sessionStart: sessionStartDate,
+                state: algorithmState,
+                startJustSent: startJustSent,
+                replacedKnownSession: replacedKnownSession,
+                isPassive: state.passiveModeEnabled
+            ) {
                 state.sensorCode = nil
             }
         }
@@ -1284,6 +1302,7 @@ extension G6CGMManager: TransmitterCommandSource {
         case .startSensor(_, let sensorCode):
             unverifiedSessionStart = (response as? SessionStartRxMessage)
                 .flatMap { SessionStartResponse(rawValue: $0.received) }
+            lockedStartJustSent.mutate { $0 = true }
 
             mutateState { state in
                 // Recorded on delivery, not on a claimed success: the code was

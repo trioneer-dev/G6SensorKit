@@ -35,6 +35,27 @@ public enum SessionReconciler {
         return sessionStart.addingTimeInterval(newActivation.timeIntervalSince(oldActivation))
     }
 
+    /// Whether a stored sensor code still belongs to the session a reading shows.
+    ///
+    /// The connection that sends a start reads the time before it, and its
+    /// glucose reading can be one taken before it too. Neither says anything
+    /// about the new session, so the next connection decides. A direct-mode
+    /// warm-up without a start time is also the session the code was entered for.
+    /// In passive mode the Dexcom app starts sensors, so a code left from
+    /// direct mode does not belong to a new session.
+    public static func keepsSensorCode(
+        sessionStart: Date?,
+        state: CalibrationState,
+        startJustSent: Bool,
+        replacedKnownSession: Bool,
+        isPassive: Bool
+    ) -> Bool {
+        if isPassive {
+            return sessionStart != nil && !replacedKnownSession
+        }
+        return sessionStart != nil || startJustSent || state.isInWarmup
+    }
+
     public static func transition(
         previousTransmitterStart: Date?,
         previousSensorStart: Date?,

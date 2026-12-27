@@ -36,7 +36,7 @@ public enum G6ConnectionPhase: Equatable {
 public final class G6CGMManager: CGMManager {
 
     /// Readings this stale stop counting as a live signal.
-    private static let signalLossInterval: TimeInterval = .minutes(20)
+    private static let signalLossInterval = SensorCondition.signalLossInterval
 
     /// When this manager started: after a migration from CGMBLEKit, a new
     /// setup or a relaunch with no saved reading, "no reading yet" is only a
@@ -47,7 +47,7 @@ public final class G6CGMManager: CGMManager {
     /// No reading has arrived yet, and it is too early to call that a signal
     /// loss, or (passive mode, nothing observed yet) to call it no sensor.
     public var isAwaitingFirstReading: Bool {
-        guard state.latestReading == nil, !state.isInWarmup,
+        guard state.latestReading == nil, !state.isInWarmup, state.sensorCondition != .temporaryIssue,
               Date().timeIntervalSince(startedAt) <= Self.signalLossInterval
         else {
             return false
@@ -597,7 +597,6 @@ public final class G6CGMManager: CGMManager {
         session?.stop()
         lockedCommandQueue.mutate { $0.removeAll() }
         lockedInFlightCommand.mutate { $0 = nil }
-        lockedRaisedAlerts.mutate { $0 = [] }
         // A low read from the old transmitter must not confirm the new one's.
         lockedLowBatteryConfirmation.mutate { $0.reset() }
 
@@ -615,6 +614,8 @@ public final class G6CGMManager: CGMManager {
             state.undeliveredCommands = []
             state.lastSessionStartFailure = nil
             state.battery = nil
+            // Or a sensor that failed on the old transmitter shows as failed on the new one.
+            state.algorithmStateRawValue = nil
             state.algorithmStateDate = nil
         }
 
@@ -708,10 +709,17 @@ public final class G6CGMManager: CGMManager {
     }
 
     public var inSignalLoss: Bool {
-        guard state.sensorStartDate != nil, !state.isInWarmup, let date = state.latestReading?.date else {
-            return false
+        return state.sensorStartDate != nil && !state.isInWarmup && state.sensorCondition == .signalLoss
+    }
+
+    /// The state's condition, plus a first reading that is overdue.
+    public var sensorCondition: SensorCondition? {
+        if let condition = state.sensorCondition {
+            return condition
         }
-        return Date().timeIntervalSince(date) > Self.signalLossInterval
+        let isFirstReadingOverdue = state.latestReading == nil && state.sensorStartDate != nil
+            && !state.isInWarmup && !isAwaitingFirstReading
+        return isFirstReadingOverdue ? .signalLoss : nil
     }
 
     public var isInoperable: Bool {
@@ -880,16 +888,27 @@ extension G6CGMManager: TransmitterSessionDelegate {
     }
 
     public func transmitterSession(_ session: any TransmitterSessioning, didRead glucose: Glucose) {
+        // The Dexcom app can read glucose twice in one connection.
+        let isDuplicate = syncIdentifier(for: glucose) == state.latestReading?.syncIdentifier
+        let sample = isDuplicate ? nil : newGlucoseSample(from: glucose)
+
+        // Before the new state: every state change evaluates the alerts, and a
+        // sensor that is OK again with only an old reading looks like a signal
+        // loss.
+        if sample != nil {
+            store(glucose)
+        }
         reconcileSession(with: glucose)
 
-        // The Dexcom app can read glucose twice in one connection.
-        guard syncIdentifier(for: glucose) != state.latestReading?.syncIdentifier else {
+        guard !isDuplicate else {
             return
         }
 
-        guard let sample = newGlucoseSample(from: glucose) else {
+        guard let sample = sample else {
             // Unreliable value: tell the host explicitly so it can surface
-            // staleness rather than silently showing nothing.
+            // staleness rather than silently showing nothing. The reason is in
+            // the state `reconcileSession` just stored, which the status
+            // highlight and the alerts read.
             log.default("Reading not usable, state: %{public}@", String(describing: glucose.state))
             delegate.notify { delegate in
                 await delegate?.cgmManager(self, hasNew: .unreliableData)
@@ -897,7 +916,6 @@ extension G6CGMManager: TransmitterSessionDelegate {
             return
         }
 
-        store(glucose)
         deliver([sample])
     }
 

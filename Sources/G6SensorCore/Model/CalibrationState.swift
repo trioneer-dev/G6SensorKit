@@ -30,7 +30,7 @@ public enum CalibrationState: RawRepresentable {
         case sessionFailure15 = 15
         case sessionFailure16 = 16
         case sessionFailure17 = 17
-        case questionMarks = 18
+        case temporarySensorIssue = 18
     }
 
     case known(State)
@@ -73,7 +73,7 @@ public enum CalibrationState: RawRepresentable {
              .sessionFailure15,
              .sessionFailure16,
              .sessionFailure17,
-             .questionMarks:
+             .temporarySensorIssue:
             return false
         case .ok, .needCalibration7, .needCalibration14:
             return true
@@ -93,6 +93,12 @@ public enum CalibrationState: RawRepresentable {
         default:
             return false
         }
+    }
+
+    /// The transmitter withholds glucose because of a sensor problem that can
+    /// clear up without the user replacing the sensor.
+    public var hasTemporaryIssue: Bool {
+        return self == .known(.temporarySensorIssue)
     }
 
     /// The transmitter is asking for a fingerstick calibration. Readings may

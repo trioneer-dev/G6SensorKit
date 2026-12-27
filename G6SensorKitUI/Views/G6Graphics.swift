@@ -222,6 +222,7 @@ enum G6SessionPhase {
     case expiringSoon
     case expired
     case failed
+    case sensorIssue
     case signalLoss
     case transmitterExpired
 }

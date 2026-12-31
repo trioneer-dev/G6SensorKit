@@ -204,6 +204,21 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
     /// transmitter holds the link open.
     static let backfillFrameTimeout: TimeInterval = 5
 
+    /// When glucose was last read. The transmitter stays reachable for a few
+    /// seconds after a finished cycle, so the phone connects to it once more.
+    private let lockedGlucoseReadAt: Locked<Date?> = Locked(nil)
+
+    /// A connection this soon after a reading belongs to the same wake of
+    /// the transmitter. Its next wake is five minutes later.
+    static let sameWakeInterval: TimeInterval = 20
+
+    static func isSameWake(lastGlucoseRead: Date?, now: Date) -> Bool {
+        guard let lastGlucoseRead = lastGlucoseRead else {
+            return false
+        }
+        return (0..<sameWakeInterval).contains(now.timeIntervalSince(lastGlucoseRead))
+    }
+
     private let log = OSLog(category: "TransmitterSession")
 
     let connection: TransmitterConnection
@@ -248,6 +263,7 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
 
         requestedBackfillWindow = nil
         lockedIncompleteBackfill.value = nil
+        lockedGlucoseReadAt.value = nil
         shouldReadBattery = true
         shouldReadTransmitterVersion = true
 
@@ -269,6 +285,16 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
         if let error = error {
             delegateQueue.async {
                 self.delegate?.transmitterSession(self, didError: error)
+            }
+            return
+        }
+
+        // The transmitter shuts down in a moment: an authentication begun
+        // now only times out.
+        if Self.isSameWake(lastGlucoseRead: lockedGlucoseReadAt.value, now: Date()) {
+            log.default("Connected again in the same wake of the transmitter; nothing to do")
+            peripheralManager.perform { peripheral in
+                peripheral.disconnect()
             }
             return
         }
@@ -383,6 +409,7 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
 
                 self.log.debug("Reading glucose")
                 let glucoseMessage = try peripheral.readGlucose()
+                self.lockedGlucoseReadAt.value = Date()
 
                 // Requested before the remaining reads so the frames stream
                 // in behind them rather than stalling the connection.

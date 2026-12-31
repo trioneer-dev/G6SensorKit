@@ -204,6 +204,16 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
     /// transmitter holds the link open.
     static let backfillFrameTimeout: TimeInterval = 5
 
+    /// `date` on the transmitter's clock. A date from before the clock
+    /// started is its zero: a negative number cannot be converted.
+    static func transmitterTime(of date: Date, activationDate: Date) -> UInt32 {
+        let seconds = date.timeIntervalSince(activationDate)
+        guard seconds > 0 else {
+            return 0
+        }
+        return seconds < TimeInterval(UInt32.max) ? UInt32(seconds) : UInt32.max
+    }
+
     private let log = OSLog(category: "TransmitterSession")
 
     let connection: TransmitterConnection
@@ -881,15 +891,15 @@ fileprivate extension PeripheralManager {
         do {
             switch command {
             case .startSensor(let date, let sensorCode):
-                let startTime = UInt32(date.timeIntervalSince(activationDate))
+                let startTime = TransmitterSession.transmitterTime(of: date, activationDate: activationDate)
                 let secondsSince1970 = UInt32(date.timeIntervalSince1970)
                 return try writeMessage(SessionStartTxMessage(startTime: startTime, secondsSince1970: secondsSince1970, sensorCode: sensorCode), for: .control)
             case .stopSensor(let date):
-                let stopTime = UInt32(date.timeIntervalSince(activationDate))
+                let stopTime = TransmitterSession.transmitterTime(of: date, activationDate: activationDate)
                 return try writeMessage(SessionStopTxMessage(stopTime: stopTime), for: .control)
             case .calibrateSensor(let glucoseMgDL, let date):
                 let glucoseValue = UInt16(glucoseMgDL.rounded())
-                let time = UInt32(date.timeIntervalSince(activationDate))
+                let time = TransmitterSession.transmitterTime(of: date, activationDate: activationDate)
                 return try writeMessage(CalibrateGlucoseTxMessage(time: time, glucose: glucoseValue), for: .control)
             case .resetTransmitter:
                 return try writeMessage(ResetTxMessage(), for: .control)

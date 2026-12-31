@@ -139,36 +139,58 @@ extension PeripheralManager {
 
         var capturedResponse: R?
         var rejected: [String] = []
+        var unparsed: [String] = []
 
-        try runCommand(timeout: timeout) {
-            if case .withResponse = type {
-                addCondition(.write(characteristic: characteristic))
+        // What arrived in place of the reply, for the log.
+        func logUnusedReplies() {
+            if rejected.isEmpty, unparsed.isEmpty {
+                log.error("No value at all arrived on %{public}@ while waiting for %{public}@",
+                          String(describing: characteristicUUID), String(describing: R.self))
+                return
             }
-
-            addCondition(.valueUpdate(characteristic: characteristic, matching: { data in
-                guard let value = data else { return false }
-
-                guard let response = R(data: value) else {
-                    return false
-                }
-
-                guard matching(response) else {
-                    rejected.append(value.hexadecimalString)
-                    return false
-                }
-
-                capturedResponse = response
-                return true
-            }))
-
-            peripheral.writeValue(message.data, for: characteristic, type: type)
-        }
-
-        guard let response = capturedResponse else {
             if !rejected.isEmpty {
                 log.error("Discarded %{public}@ non-matching response(s): %{public}@",
                           String(rejected.count), rejected.joined(separator: ", "))
             }
+            if !unparsed.isEmpty {
+                log.error("Discarded %{public}@ value(s) that are not %{public}@: %{public}@",
+                          String(unparsed.count), String(describing: R.self), unparsed.joined(separator: ", "))
+            }
+        }
+
+        do {
+            try runCommand(timeout: timeout) {
+                if case .withResponse = type {
+                    addCondition(.write(characteristic: characteristic))
+                }
+
+                addCondition(.valueUpdate(characteristic: characteristic, matching: { data in
+                    guard let value = data else { return false }
+
+                    guard let response = R(data: value) else {
+                        unparsed.append(value.hexadecimalString)
+                        return false
+                    }
+
+                    guard matching(response) else {
+                        rejected.append(value.hexadecimalString)
+                        return false
+                    }
+
+                    capturedResponse = response
+                    return true
+                }))
+
+                peripheral.writeValue(message.data, for: characteristic, type: type)
+            }
+        } catch PeripheralManagerError.timeout {
+            // A timeout throws from here, before the check below.
+            logUnusedReplies()
+            throw PeripheralManagerError.timeout
+        }
+
+        guard let response = capturedResponse else {
+            logUnusedReplies()
             throw PeripheralManagerError.timeout
         }
 

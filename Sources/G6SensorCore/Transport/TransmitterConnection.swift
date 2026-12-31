@@ -160,6 +160,26 @@ class TransmitterConnection: NSObject {
         }
     }
 
+    /// For a caller that runs periodically, such as the host's fetch timer.
+    /// A pending connection never times out, and a second `connect()` that
+    /// lands as the link comes up is reported as a second connection.
+    func resumeScanning() {
+        dispatchPrecondition(condition: .notOnQueue(managerQueue))
+
+        managerQueue.sync {
+            guard Self.shouldRequestConnection(whilePeripheralIs: self.peripheral?.state) else {
+                self.log.debug("Connection already pending; not connecting again")
+                return
+            }
+
+            self.managerQueue_scanForPeripheral()
+        }
+    }
+
+    static func shouldRequestConnection(whilePeripheralIs state: CBPeripheralState?) -> Bool {
+        return state != .connecting
+    }
+
     func disconnect() {
         dispatchPrecondition(condition: .notOnQueue(managerQueue))
 

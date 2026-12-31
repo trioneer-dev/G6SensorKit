@@ -90,7 +90,7 @@ public final class PassiveTransmitterSession: TransmitterSessioning {
     /// Starts (or resumes) looking for the transmitter. Idempotent.
     public func start() {
         connection.stayConnected = true
-        connection.scanForPeripheral()
+        connection.resumeScanning()
     }
 
     /// Stops the reconnect loop and drops any live connection.
